@@ -23,7 +23,9 @@ Atualizado em 02/12/2026, Brasília. Referências: [inventário atual](INVENTARI
 | P4 | Entrega R2 de produção | URLs `r2.dev` usadas em homologação | Planejar domínio/CDN, compatibilidade e rollback |
 | Aguardar | OCI | Apenas sugestão | Reavaliar somente se priorizado |
 
-## Ordem de evolução consolidada em 23/10
+## Ordem de evolução consolidada em 23/10 (registro histórico)
+
+A sequência abaixo registra a decisão histórica de 23/10. Para o estado atual, a tabela deste backlog prevalece: em 02/12 o monitoramento foi ampliado para Cloudinary, B2 e R2 e passou a P1, com plano próprio. A proposta ainda aguarda os gates de conta, limite e acesso listados no documento.
 
 1. **P0 — B2:** recuperar B2-01 e B2-02, começando pelo probe autenticado somente leitura de B2-01.
 2. **P1 — classificação:** fallback real B2 → R2 homologado; publicar v0.5 com precedência do upstream 403.
