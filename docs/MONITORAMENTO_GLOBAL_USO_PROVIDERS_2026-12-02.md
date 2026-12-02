@@ -6,7 +6,7 @@ Atualizado em 02/12/2026. Proposta de evolução; ainda não aplicada aos runtim
 
 Consolidar em um painel o uso das contas Cloudinary, Backblaze B2 e Cloudflare R2 utilizadas pelo Core Editorial M360. Gerar um alerta por e-mail quando uma métrica monitorada cruzar 80% do limite configurado para aquela conta e janela.
 
-A coleta é somente leitura e não altera elegibilidade, prioridade, bloqueio ou rodízio de storage. O campo `num_count` do Core não é métrica de consumo.
+A coleta é somente leitura e não altera elegibilidade, prioridade, bloqueio ou rodízio de storage. `Core_Storage_Provider` é a fonte de registro de cotas e comportamento de uso conforme esclarecido pelo usuário; `num_count` mede reservas/seleções no fluxo, não bytes ou operações faturáveis por si só.
 
 O primeiro painel será consultado por SQL ou Stored Procedure no banco, conforme definido pelo usuário. Não há interface de dashboard externa no escopo inicial.
 
@@ -14,7 +14,7 @@ O primeiro painel será consultado por SQL ou Stored Procedure no banco, conform
 
 O fluxo Cloudinary fornecido pelo usuário já coleta `GET /usage` através do Worker, valida a resposta e grava os dados em `Cloudinary_Usage`. A consulta usada para listar `Config_API_IA` mostra cadastro/status legado; não é a leitura consolidada do uso. A nova visão deve ler `Cloudinary_Usage` e os registros dos outros providers, sem sobrescrever `Config_API_IA.dsc_status`.
 
-Reutilizar `Config_API_IA` como cadastro de contas de API do Cloudinary e da Cloudflare (IA e Storage), sem criar outro cadastro. A captura enviada mostra apenas `dsc_plataforma='cloudflare'`, compartilhado pelas duas finalidades; esse campo sozinho não identifica a linha Storage. A reserva confirma R2-02 em `Core_Storage_Provider.storage_id=11`, mas a SP não associa esse registro à credencial Analytics. O coletor R2 exige identificar qual linha de `Config_API_IA` corresponde a Storage antes de selecionar a conta. `Core_Storage_Provider.storage_id`/metadados continuam como cadastro operacional de providers, buckets e uploads; B2 usa esse cadastro quando for sua fonte vigente. A coleta não deve ler nem copiar `dsc_api_key`, `dsc_api_secret` ou segredos referenciados por `credential_ref`. `num_count`, `dsc_status` e `dth_acesso` pertencem à operação/seleção e não são cotas nem histórico de uso.
+Conforme esclarecido pelo usuário, `Config_API_IA` é a fonte das chaves e credenciais de API, enquanto `Core_Storage_Provider` é a fonte operacional para monitoramento e registro de cotas/comportamento de uso do storage. A execução fornecida da reserva confirma R2-02 em `Core_Storage_Provider.storage_id=11`. A captura de plataformas mostra `dsc_plataforma='cloudflare'` para Cloudflare IA e Storage, então o campo sozinho não identifica a finalidade. A SP de reserva registra seleção/acesso e consulta o cadastro; ela não basta para explicar o caminho de gravação das cotas. Localizar a rotina que atualiza o estado de uso e as tabelas de histórico antes de criar qualquer estrutura paralela. Não ler nem copiar `dsc_api_key`, `dsc_api_secret` ou segredos referenciados por `credential_ref`.
 
 No export Cloudinary fornecido, o fluxo faz upsert de `Cloudinary_Usage` por `api_id` e atualiza a mesma linha. Não foi demonstrada uma tabela append-only de histórico. Reaproveitar essa tabela como leitura atual; acrescentar histórico somente após conferir se já existe uma estrutura histórica no banco.
 
@@ -36,15 +36,13 @@ Isso preserva os comportamentos próprios de cada API e impede que buckets perte
 
 ## Estrutura por provider e entregas incrementais
 
-A separação por provider deve ocorrer na coleta e normalização; o painel e o controle de alertas devem consumir um modelo comum.
+A coleta continuará sendo feita por API. A persistência do uso/cotas deve reaproveitar `Core_Storage_Provider` e as rotinas já homologadas que o atualizam; `Config_API_IA` fornece as credenciais, sem copiar secrets para o relatório.
 
-1. **Base SQL e Cloudinary:** conferir `SHOW CREATE TABLE Cloudinary_Usage`, criar o contrato comum e uma SP/adaptador para publicar a leitura já coletada no modelo normalizado, sem mudar `Config_API_IA.dsc_status`. Entregar a view/SP global desde esta etapa, mostrando R2 e B2 como `PENDENTE` ou `SEM_LEITURA`.
-2. **Cloudflare R2 (primeiro novo coletor):** consultar as métricas da conta por API REST/GraphQL, mapear conta e buckets, e normalizar storage por classe, operações e bandwidth. Este é o primeiro provider novo recomendado porque oferece consultas programáticas diretas; evita depender da habilitação e do ciclo diário de relatório do B2.
-3. **Backblaze B2:** consultar por API S3-compatible o bucket de relatórios, ingerir o CSV Usage diário e normalizar storage, downloads/uploads e transações A–D. Confirmar leitura do relatório para B2-01 e B2-02.
-4. **Camada comum:** manter limites por provider/conta/métrica/período, leituras atuais, histórico e estado de alertas com chaves idempotentes.
-5. **Relatório global:** começar com Cloudinary e acrescentar R2 e B2 à mesma view/SP à medida que cada coletor for homologado. Enquanto uma leitura estiver pendente, mostrar `PENDENTE` ou `SEM_LEITURA`, sem inventar valores zero.
-
-Tabelas de ingestão específicas são úteis para preservar CSV/JSON e depurar cada API; elas não precisam virar três modelos finais incompatíveis. As SPs por provider calculam/unificam campos de origem e inserem snapshots no contrato comum. Uma avaliação central deduplica alertas e impede regras divergentes entre providers.
+1. **Auditar o modelo Core existente:** localizar as procedures/fluxos que escrevem cotas, status de uso e histórico; comparar com `SHOW CREATE TABLE` e identificar o formato estruturado já disponível.
+2. **Cloudinary:** ler a coleta API já persistida em `Cloudinary_Usage` e preservar a ligação com `Config_API_IA.id`; confirmar se há histórico fora do upsert atual.
+3. **Cloudflare R2:** reutilizar `Core_Storage_Provider.storage_id=11` para R2-02 e identificar a linha de credencial Cloudflare Storage em `Config_API_IA`. O valor `dsc_plataforma='cloudflare'` é compartilhado com IA, então exige outro discriminador.
+4. **Backblaze B2:** reaproveitar as mesmas rotinas/campos Core quando forem a fonte vigente; consultar o CSV Usage via API se essa for a coleta homologada de cotas/uso.
+5. **Relatório global:** publicar uma view/SP sobre as estruturas existentes. Só propor coluna ou histórico adicional se a auditoria mostrar uma lacuna concreta, sem duplicar cadastros ou métricas já mantidas pelo Core.
 
 ## Fontes e limites dos providers
 
@@ -82,16 +80,9 @@ O CSV Usage contém linhas por bucket com `stored_gb`, `storage_byte_hours`, `do
 
 ## Modelo de dados proposto
 
-Reutilizar os cadastros existentes: `Config_API_IA` para contas de API Cloudinary e Cloudflare, e `Core_Storage_Provider` para configuração operacional de buckets/providers e o cadastro B2 vigente. A captura confirma que `dsc_plataforma` não distingue Cloudflare IA de Storage. O coletor R2 deve usar outro discriminador não secreto já existente ou uma finalidade explícita, sem incluir contas de IA. O SQL acrescenta fatos/configuração de monitoramento, sem duplicar esses catálogos:
+Não criar cadastro ou tabelas paralelas antes de conferir a estrutura homologada. A fonte definida pelo usuário é `Core_Storage_Provider` para cotas e comportamento de uso do storage; `Config_API_IA` fornece as credenciais de API, e `Cloudinary_Usage` guarda a leitura atual Cloudinary fornecida pelo fluxo.
 
-- `Storage_Usage_Limit`: limite e limiar por identidade de conta da API, métrica e período, com fonte e vigência.
-- `Storage_Usage_Current`: leitura atual por conta/métrica/período, com `registry_table/registry_id` para a conta API e `storage_id` opcional para ligar a configuração operacional em `Core_Storage_Provider` (por exemplo, R2-02).
-- `Storage_Usage_History`: snapshots append-only para tendência e auditoria, se a checagem confirmar que não há histórico existente.
-- `Storage_Usage_Alert_State`: limiar, período, estado de cruzamento, data do último e-mail e chave de deduplicação.
-
-A chave de quota é a identidade do escopo de cobrança retornada/consultada pela API; a linhagem aponta ao cadastro homologado. Para R2/B2, confirmar se cada linha de `Core_Storage_Provider` representa uma conta ou um bucket. Se vários buckets compartilham uma conta, agregá-los sob o mesmo escopo da API e contar o limite uma vez. A view `vw_Storage_Usage_Global` devolve provider, alias, métrica, usado, limite, percentual, janela e atualização.
-
-A primeira versão do script está em [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql). Ela cria o contrato compartilhado e a view/SP inicial, lê Cloudinary a partir de `Cloudinary_Usage` alimentada pela API e representa R2/B2 sem leitura como pendentes. O script é uma proposta versionada: conferir `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider` e `SHOW CREATE TABLE Cloudinary_Usage` no runtime antes de aplicar.
+O arquivo [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) agora contém somente consultas de auditoria, sem DDL. Ele lista estado atual do Core, contas API sem chaves/segredos, leitura Cloudinary e tabelas candidatas a histórico. Com a procedure que persiste quota/uso identificada, o relatório global deve consultar a estrutura existente. Um histórico adicional só será proposto se não houver histórico equivalente.
 
 ## Definição do percentual de 80%
 
@@ -124,10 +115,10 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 
 ## Plano de implementação
 
-1. **Revisar a base SQL versionada:** comparar [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) com `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider` e `SHOW CREATE TABLE Cloudinary_Usage`; ajustar diferenças, aplicar primeiro em homologação e conferir o resultado da view/SP global.
-2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar o discriminador não secreto entre contas Cloudflare IA e Storage, token somente leitura, `accountTag`, vínculo com buckets e limites por classe/métrica; coletar as métricas via API REST/GraphQL e carregar a estrutura normalizada.
+1. **Auditar as estruturas homologadas:** executar [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) somente para leitura; obter `SHOW CREATE TABLE` das tabelas encontradas e a definição da procedure/fluxo que atualiza cotas e comportamento de uso; localizar histórico existente.
+2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar a linha de API Cloudflare Storage e o vínculo com R2-02 (`storage_id=11`); usar API somente leitura e gravar conforme o contrato Core já homologado.
 3. **Implementar Backblaze B2 em seguida:** verificar para B2-01 e B2-02 acesso somente leitura ao bucket de relatórios e ao CSV Usage diário via API S3-compatible; então criar ingestão e SP de normalização.
-4. Confirmar aliases, contas de cobrança e relações conta–bucket para os três providers; registrar quota e vigência de cada métrica.
+4. Confirmar aliases, contas de cobrança e relações conta–bucket para os três providers; mapear os campos/Core procedures que mantêm cada quota e período.
 5. Homologar frescor, idempotência, buckets duplicados, leitura ausente/stale e cálculo abaixo/no/acima de 80%; só então habilitar e-mail com destinatários definidos.
 6. Exportar e auditar os workflows sanitizados; ativar a coleta gradualmente após comparar cada primeira leitura com a API/relatório oficial do provider.
 
@@ -138,6 +129,6 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 - Mapeamento entre cada escopo de cobrança da API e os registros `Core_Storage_Provider`; confirmar se várias linhas/buckets compartilham uma conta para evitar duplicar limites.
 - Confirmar que o CSV Usage e o bucket de relatórios estão acessíveis nas contas B2-01 e B2-02.
 - Destinatários e remetente de e-mail.
-- Acesso ao DDL real antes de aplicar migração: conferir `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider`, `SHOW CREATE TABLE Cloudinary_Usage` e eventuais tabelas históricas já existentes.
+- Identificar a procedure/fluxo que grava cotas e uso em `Core_Storage_Provider` e as tabelas históricas; o SQL atual não cria estruturas.
 
 Nenhum workflow ou banco foi alterado como parte desta proposta.
