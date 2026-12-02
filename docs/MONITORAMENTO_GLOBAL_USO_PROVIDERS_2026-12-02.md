@@ -85,6 +85,8 @@ Criar configuração e fatos de monitoramento sem credenciais:
 
 Chaves únicas devem usar a identidade da conta do provider, métrica e janela/período. O mapeamento de múltiplos buckets para uma mesma conta deve ser explícito, para somar buckets quando a métrica permitir e contar o limite da conta uma única vez. O painel pode ser uma view, por exemplo `vw_Storage_Usage_Global`, que devolve provider, alias, métrica, usado, limite, percentual, janela e atualização.
 
+A primeira versão do script está em [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql). Ela cria o contrato compartilhado e a view/SP inicial, lê Cloudinary a partir de `Cloudinary_Usage` alimentada pela API e representa R2/B2 sem leitura como pendentes. O script é uma proposta versionada: conferir `SHOW CREATE TABLE Config_API_IA` e `SHOW CREATE TABLE Cloudinary_Usage` no runtime antes de aplicar.
+
 ## Definição do percentual de 80%
 
 Não existe um denominador único aplicável a todos os providers. Para cada linha do painel, calcular `percentual = uso_da_metrica / limite_da_mesma_metrica_e_periodo * 100`. O alerta ocorre quando o resultado cruza 80%. Storage em GB, operações, bandwidth e créditos ficam em linhas separadas; não são somados.
@@ -116,7 +118,7 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 
 ## Plano de implementação
 
-1. **Iniciar pela base SQL:** obter `SHOW CREATE TABLE Cloudinary_Usage`, conferir chaves e período dos dados, definir o contrato normalizado e os limites por métrica; criar a SP/adaptador Cloudinary e a view/SP global inicial.
+1. **Revisar a base SQL versionada:** comparar [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) com `SHOW CREATE TABLE Config_API_IA` e `SHOW CREATE TABLE Cloudinary_Usage`; ajustar diferenças, aplicar primeiro em homologação e conferir o resultado da view/SP global.
 2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar token somente leitura, `accountTag`, conta/buckets e limites por classe/métrica; coletar as métricas via API REST/GraphQL e carregar a estrutura normalizada.
 3. **Implementar Backblaze B2 em seguida:** verificar para B2-01 e B2-02 acesso somente leitura ao bucket de relatórios e ao CSV Usage diário via API S3-compatible; então criar ingestão e SP de normalização.
 4. Confirmar aliases, contas de cobrança e relações conta–bucket para os três providers; registrar quota e vigência de cada métrica.
