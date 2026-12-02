@@ -3,12 +3,18 @@
 --
 -- Não executar em produção antes de confrontar os pré-requisitos com o DDL real:
 --   SHOW CREATE TABLE Config_API_IA;
+--   SHOW CREATE TABLE Core_Storage_Provider;
 --   SHOW CREATE TABLE Cloudinary_Usage;
 -- Este script não altera essas tabelas nem contém credenciais.
--- Reutiliza Config_API_IA/Cloudinary_Usage para Cloudinary e Core_Storage_Provider para R2/B2.
+-- Reutiliza Config_API_IA para Cloudinary e contas de API Cloudflare (IA/Storage).
+-- Para Cloudflare R2, registry_table/registry_id apontam à linha Storage em Config_API_IA;
+-- não carregar linhas de IA. Core_Storage_Provider segue como referência operacional de buckets/uploads;
+-- B2 mantém a linhagem para Core_Storage_Provider quando esse for seu cadastro vigente.
 -- Não usa num_count, dsc_status, dth_acesso ou chaves como métricas de consumo.
 -- provider_account_key é o identificador de escopo retornado/consultado pela API;
 -- registry_table/registry_id guardam a linhagem para as tabelas já homologadas.
+-- O valor exato de dsc_plataforma que distingue Cloudflare Storage de Cloudflare IA
+-- deve ser confirmado antes de configurar o coletor.
 -- A coleta dos providers deve continuar sendo feita pelas APIs oficiais.
 
 CREATE TABLE IF NOT EXISTS Storage_Usage_Limit (
@@ -353,15 +359,28 @@ FROM (
     SELECT
         c.provider_code,
         c.provider_account_key,
-        COALESCE(NULLIF(c.account_alias, ''), NULLIF(p.storage_alias, ''), NULLIF(p.account_email, ''), c.provider_account_key),
+        COALESCE(
+            NULLIF(c.account_alias, ''),
+            NULLIF(api.dsc_url_servico, ''),
+            NULLIF(p.storage_alias, ''),
+            NULLIF(p.account_email, ''),
+            c.provider_account_key
+        ),
         c.metric_code, c.period_code, c.metric_value, c.limit_value, c.percent_used, c.unit_code,
         c.source_updated_at, c.collected_at, c.read_status
     FROM Storage_Usage_Current c
+    LEFT JOIN Config_API_IA api
+        ON c.registry_table = 'CONFIG_API_IA'
+       AND c.registry_id = api.id
     LEFT JOIN Core_Storage_Provider p
         ON c.registry_table = 'CORE_STORAGE_PROVIDER'
        AND c.registry_id = p.storage_id
     WHERE c.provider_code IN ('CLOUDFLARE_R2', 'BACKBLAZE_B2')
-      AND (p.storage_id IS NULL OR p.ind_ativo = 1)
+      AND (
+          (c.registry_table = 'CONFIG_API_IA' AND (api.id IS NULL OR api.ind_ativo = 1))
+          OR (c.registry_table = 'CORE_STORAGE_PROVIDER' AND (p.storage_id IS NULL OR p.ind_ativo = 1))
+          OR c.registry_table IS NULL
+      )
 
     UNION ALL
 
