@@ -28,6 +28,18 @@ Manter coletores por provider e uma camada comum de persistência, classificaç�
 
 Isso preserva os comportamentos próprios de cada API e impede que buckets pertencentes à mesma conta multipliquem o limite ou o alerta.
 
+## Estrutura por provider e entregas incrementais
+
+A separação por provider deve ocorrer na coleta e normalização; o painel e o controle de alertas devem consumir um modelo comum.
+
+1. **Cloudinary:** manter `Cloudinary_Usage` como origem atual e acrescentar uma SP/adaptador que publique métricas no modelo normalizado, sem mudar `Config_API_IA.dsc_status`.
+2. **Backblaze B2:** criar o coletor que consulta o bucket de relatórios por API S3-compatible, uma tabela de ingestão diária quando necessária e uma SP que transforme as linhas do CSV Usage em métricas normalizadas. Respeitar escopos de bucket e transações em nível de conta.
+3. **Cloudflare R2:** criar o coletor por conta, uma tabela de ingestão quando necessária e uma SP que normalize storage por classe, operações e bandwidth.
+4. **Camada comum:** manter quota por provider/conta/métrica/período, leituras atuais, histórico e estado de alertas com chaves idempotentes.
+5. **Relatório global:** disponibilizar desde a primeira fase uma view ou SP que emita linhas para os três providers. Enquanto um coletor estiver pendente, mostrar `PENDENTE` ou `SEM_LEITURA`, sem inventar valores zero. Com a homologação de cada provider, os dados passam a aparecer sem refazer o relatório.
+
+Tabelas de ingestão específicas são úteis para preservar CSV/JSON e depurar cada API; elas não precisam virar três modelos finais incompatíveis. As SPs por provider calculam/unificam campos de origem e inserem snapshots no contrato comum. Uma avaliação central deduplica alertas e impede regras divergentes entre providers.
+
 ## Fontes e limites dos providers
 
 ### Cloudinary
