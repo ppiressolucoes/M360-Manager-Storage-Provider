@@ -8,13 +8,15 @@
 -- Este script não altera essas tabelas nem contém credenciais.
 -- Reutiliza Config_API_IA para Cloudinary e contas de API Cloudflare (IA/Storage).
 -- Para Cloudflare R2, registry_table/registry_id apontam à linha Storage em Config_API_IA;
--- não carregar linhas de IA. Core_Storage_Provider segue como referência operacional de buckets/uploads;
+-- a evidência recebida mostra dsc_plataforma='cloudflare' tanto para IA quanto Storage.
+-- Não selecionar a linha R2 só por dsc_plataforma: exigir discriminador não secreto validado
+-- (por exemplo, finalidade explícita ou URL de serviço claramente tipada).
+-- Core_Storage_Provider segue como referência operacional de buckets/uploads;
 -- B2 mantém a linhagem para Core_Storage_Provider quando esse for seu cadastro vigente.
 -- Não usa num_count, dsc_status, dth_acesso ou chaves como métricas de consumo.
 -- provider_account_key é o identificador de escopo retornado/consultado pela API;
 -- registry_table/registry_id guardam a linhagem para as tabelas já homologadas.
--- O valor exato de dsc_plataforma que distingue Cloudflare Storage de Cloudflare IA
--- deve ser confirmado antes de configurar o coletor.
+-- dsc_plataforma sozinho não distingue Cloudflare Storage de Cloudflare IA.
 -- A coleta dos providers deve continuar sendo feita pelas APIs oficiais.
 
 CREATE TABLE IF NOT EXISTS Storage_Usage_Limit (
