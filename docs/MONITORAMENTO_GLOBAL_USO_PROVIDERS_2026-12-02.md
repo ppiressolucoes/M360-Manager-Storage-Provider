@@ -8,6 +8,8 @@ Consolidar em um painel o uso das contas Cloudinary, Backblaze B2 e Cloudflare R
 
 A coleta é somente leitura e não altera elegibilidade, prioridade, bloqueio ou rodízio de storage. O campo `num_count` do Core não é métrica de consumo.
 
+O primeiro painel será consultado por SQL ou Stored Procedure no banco, conforme definido pelo usuário. Não há interface de dashboard externa no escopo inicial.
+
 ## Estado conhecido
 
 O fluxo Cloudinary fornecido pelo usuário já coleta `GET /usage` através do Worker, valida a resposta e grava os dados em `Cloudinary_Usage`. A consulta usada para listar `Config_API_IA` mostra cadastro/status legado; não é a leitura consolidada do uso. A nova visão deve ler `Cloudinary_Usage` e os registros dos outros providers, sem sobrescrever `Config_API_IA.dsc_status`.
@@ -50,6 +52,16 @@ Se os relatórios não estiverem disponíveis, manter o provider como `SEM_LEITU
 
 Fontes: [B2 Usage Reports](https://www.backblaze.com/docs/cloud-storage-use-partner-api-reports), [B2 Data Caps and Alerts](https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts).
 
+#### Arquivo exigido para a integração
+
+A captura enviada em 02/12 mostra a página **Reports** disponível para a conta B2 exibida e informa atualização diária à meia-noite GMT. Para automatizar a ingestão, a tela-resumo não basta: o n8n precisa ler o CSV **Usage** diário no bucket de relatórios (`b2-reports-<ACCOUNTID>`) usando acesso somente de leitura. A captura não comprova acesso ao bucket/CSV nem habilitação nas demais contas B2.
+
+- Conta standalone: procurar o arquivo `usage.account-{account_id}.csv` dentro da pasta da data UTC.
+- Grupo: `usage.group-{group_id}.{reporting_location}.csv`.
+- Organização/conta de cobrança: `usage.{resource_name}.{reporting_location}.csv`.
+
+O CSV Usage contém linhas por bucket com `stored_gb`, `storage_byte_hours`, `downloaded_gb/bytes`, `uploaded_gb` e uma linha de transações no nível da conta com classes A–D. O arquivo **Audit** é um resumo mínimo e omite transações, portanto não atende ao painel completo. Para contas standalone, a documentação da Backblaze diz que Usage Reports podem precisar ser habilitados via suporte ou representante; confirmar isso para B2-01 e B2-02 separadamente.
+
 ## Modelo de dados proposto
 
 Criar configuração e fatos de monitoramento sem credenciais:
@@ -60,6 +72,20 @@ Criar configuração e fatos de monitoramento sem credenciais:
 - `Storage_Usage_Alert_State`: limiar, período, estado de cruzamento, data do último e-mail e chave de deduplicação.
 
 Chaves únicas devem usar a identidade da conta do provider, métrica e janela/período. O mapeamento de múltiplos buckets para uma mesma conta deve ser explícito, para somar buckets quando a métrica permitir e contar o limite da conta uma única vez. O painel pode ser uma view, por exemplo `vw_Storage_Usage_Global`, que devolve provider, alias, métrica, usado, limite, percentual, janela e atualização.
+
+## Definição do percentual de 80%
+
+Não existe um denominador único aplicável a todos os providers. Para cada linha do painel, calcular `percentual = uso_da_metrica / limite_da_mesma_metrica_e_periodo * 100`. O alerta ocorre quando o resultado cruza 80%. Storage em GB, operações, bandwidth e créditos ficam em linhas separadas; não são somados.
+
+Base recomendada:
+
+| Provider | Métrica principal | Denominador |
+| --- | --- | --- |
+| Cloudinary | Créditos | `credits.limit` e `credits.used_percent` retornados pela API; janela móvel de créditos da própria Cloudinary. |
+| Cloudflare R2 | Storage, Class A, Class B | Limite mensal configurado para a conta/classe. As franquias públicas atuais do Standard são 10 GB-month, 1 milhão de Class A e 10 milhões de Class B. Infrequent Access não tem essa franquia. |
+| Backblaze B2 | Storage, download e transações A–D | Limite configurado para cada métrica, conta e período do relatório. A tela Reports mostra quantidades, não um percentual comum de quota. |
+
+Os limites devem ser dados de configuração com fonte e vigência, não constantes espalhadas nos Code nodes. Se o objetivo for alertar sobre **gasto**, o denominador passa a ser o teto financeiro definido para aquela conta e período; isso é diferente de percentual de quota física. No B2, Caps & Alerts são tetos monetários por dia, não limites mensais de armazenamento ou de operações.
 
 ## Política inicial de alertas
 
@@ -81,18 +107,17 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 1. Inventariar IDs/aliases dos providers, contas de cobrança e buckets; declarar relações conta–bucket–storage.
 2. Confirmar limites que definem os 80% por provider e métrica. Usar quotas/plano Cloudinary, franquia/configuração R2 e quotas ou orçamento/caps B2 com unidade claramente descrita.
 3. Confirmar acesso de leitura para GraphQL/R2 e disponibilidade dos Usage Reports B2; criar credenciais somente de leitura fora do Git e dos exports sanitizados.
-4. Confirmar o destino do e-mail de alerta e se o painel inicial será SQL/view ou uma interface existente.
+4. O painel inicial será SQL/SP; confirmar destinatários do e-mail e remetente operacional.
 5. Versionar DDL e contratos normalizados; implementar coletores em workflows separados e o subfluxo comum.
 6. Validar leituras abaixo/no/acima do limiar, deduplicação, troca de período, buckets duplicados, erro/staleness e ausência de dados sensíveis.
 7. Exportar e auditar os workflows sanitizados. Ativar gradualmente depois de comparar a primeira leitura com os painéis dos providers.
 
 ## Gates pendentes
 
-- Limites por métrica e política: percentual de franquia/plano ou orçamento/cap configurado.
+- Limites por métrica: confirmar se o escopo é franquia/limite técnico ou orçamento financeiro; o padrão proposto é percentual do limite por métrica/conta/período.
 - Mapeamento de cada conta de cobrança para alias e buckets; em especial, se B2-01/B2-02 e os IDs R2 compartilham contas.
-- Habilitação e acesso aos relatórios B2.
+- Confirmar que o CSV Usage e o bucket de relatórios estão acessíveis nas contas B2-01 e B2-02.
 - Destinatários e remetente de e-mail.
-- Destino do painel: consulta/view SQL ou interface já usada pelo Core.
 - Acesso ao DDL real antes de aplicar migração: conferir `SHOW CREATE TABLE Cloudinary_Usage` e regras de unicidade.
 
 Nenhum workflow ou banco foi alterado como parte desta proposta.
