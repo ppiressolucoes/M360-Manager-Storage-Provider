@@ -54,7 +54,7 @@ Fontes: [B2 Usage Reports](https://www.backblaze.com/docs/cloud-storage-use-part
 
 #### Arquivo exigido para a integração
 
-A captura enviada em 02/12 mostra a página **Reports** disponível para a conta B2 exibida e informa atualização diária à meia-noite GMT. Para automatizar a ingestão, a tela-resumo não basta: o n8n precisa ler o CSV **Usage** diário no bucket de relatórios (`b2-reports-<ACCOUNTID>`) usando acesso somente de leitura. A captura não comprova acesso ao bucket/CSV nem habilitação nas demais contas B2.
+A captura enviada em 02/12 mostra a página **Reports** disponível para a conta B2 exibida e informa atualização diária à meia-noite GMT. Para automatizar a ingestão, a tela-resumo não basta: o n8n deve listar e baixar o CSV **Usage** diário no bucket de relatórios (`b2-reports-<ACCOUNTID>`) pela API S3-compatible, usando uma chave de aplicação somente de leitura. Não haverá download manual nem envio do CSV pelo operador. A captura não comprova acesso ao bucket/CSV nem habilitação nas demais contas B2.
 
 - Conta standalone: procurar o arquivo `usage.account-{account_id}.csv` dentro da pasta da data UTC.
 - Grupo: `usage.group-{group_id}.{reporting_location}.csv`.
