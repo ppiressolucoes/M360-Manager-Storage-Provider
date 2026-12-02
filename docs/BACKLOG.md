@@ -1,6 +1,6 @@
 # Backlog compartilhado — Core Manager Storage Provider
 
-Atualizado em 24/10/2026, Brasília. Referências: [inventário atual](INVENTARIO_E_CONTINUIDADE_2026-10-20.md) e [plano de evolução](PLANO_EVOLUCAO_CORE_STORAGE_PROVIDER_2026-10-23.md).
+Atualizado em 02/12/2026, Brasília. Referências: [inventário atual](INVENTARIO_E_CONTINUIDADE_2026-10-20.md), [plano de evolução](PLANO_EVOLUCAO_CORE_STORAGE_PROVIDER_2026-10-23.md) e [monitoramento global de uso](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md).
 
 | Prioridade | Iniciativa | Estado | Próxima ação / gate |
 | --- | --- | --- | --- |
@@ -19,7 +19,7 @@ Atualizado em 24/10/2026, Brasília. Referências: [inventário atual](INVENTARI
 | P1 | Observabilidade B2 degradada | Worker informa `lookup_status` e `lookup_bypassed`, mas sucesso com bypass ainda não gera sinal operacional | Persistir os campos na finalização e alertar quando `lookup_bypassed=true` |
 | P0 | Registro de mídia WP M360 | v0.3 liga erro a Wait 120s e retorna ao registro sem refazer storage; faltam classificação, limite e restauração de contexto | Inserir gates antes de publicar e recuperar export sanitizado para auditoria |
 | P2 | Retry de até três tentativas | v0.4 homologada em falha real: B2 falhou, retry reservou R2 e concluiu com sucesso | Aplicar classificador candidato e publicar/auditar v0.5 |
-| P3 | Monitoramento R2/B2 | Objetivo aprovado, não implantado | Fechar APIs, acesso de leitura, modelo, limites e canal de alerta |
+| P1 | Monitoramento global de uso — Cloudinary, B2 e R2 | Proposta consolidada; ainda não implantada | Fechar mapeamento de contas/buckets, limites por métrica, relatórios B2, destinatários e painel; consultar [plano](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md) |
 | P4 | Entrega R2 de produção | URLs `r2.dev` usadas em homologação | Planejar domínio/CDN, compatibilidade e rollback |
 | Aguardar | OCI | Apenas sugestão | Reavaliar somente se priorizado |
 
@@ -45,7 +45,7 @@ Os dois acessos B2 foram posteriormente recuperados. B2-01 passou por health aut
 
 ## Monitoramento
 
-Coletar por conta/bucket sem duplicar franquias; tratar última leitura válida e SEM_LEITURA; limites por unidade/período configuráveis; definir canal, mudança de nível e recuperação. Não bloquear automaticamente pool na primeira versão proposta. Export Cloudinary arquivado não contém node de notificação.
+Em 02/12/2026, o escopo foi consolidado para Cloudinary, Backblaze B2 e Cloudflare R2, com tabela/view comum, histórico, leitura de frescor e alerta por e-mail ao cruzar 80% do limite configurado. O desenho permanece observacional e não bloqueia o pool. Fontes, limites, deduplicação, pré-requisitos e gates constam no [plano de monitoramento global](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md); nenhum runtime foi alterado.
 
 ## Pendências transversais e artefatos
 
