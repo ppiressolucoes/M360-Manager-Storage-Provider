@@ -15,8 +15,10 @@
 -- B2 mantém a linhagem para Core_Storage_Provider quando esse for seu cadastro vigente.
 -- Não usa num_count, dsc_status, dth_acesso ou chaves como métricas de consumo.
 -- provider_account_key é o identificador de escopo retornado/consultado pela API;
--- registry_table/registry_id guardam a linhagem para as tabelas já homologadas.
+-- registry_table/registry_id guardam a linhagem para a conta API; storage_id liga o uso ao registro operacional.
 -- dsc_plataforma sozinho não distingue Cloudflare Storage de Cloudflare IA.
+-- A SP_Core_Storage_Reserva mostrou storage_id=11/provider=cloudflare_r2 (R2-02);
+-- esse storage_id identifica a configuração de upload, não a credencial de Analytics.
 -- A coleta dos providers deve continuar sendo feita pelas APIs oficiais.
 
 CREATE TABLE IF NOT EXISTS Storage_Usage_Limit (
@@ -42,6 +44,7 @@ CREATE TABLE IF NOT EXISTS Storage_Usage_Current (
     account_alias VARCHAR(160) NOT NULL,
     registry_table VARCHAR(32) NULL,
     registry_id INT NULL,
+    storage_id INT NULL,
     metric_code VARCHAR(48) NOT NULL,
     period_code VARCHAR(40) NOT NULL,
     metric_value DECIMAL(30,6) NULL,
@@ -64,6 +67,7 @@ CREATE TABLE IF NOT EXISTS Storage_Usage_History (
     account_alias VARCHAR(160) NOT NULL,
     registry_table VARCHAR(32) NULL,
     registry_id INT NULL,
+    storage_id INT NULL,
     metric_code VARCHAR(48) NOT NULL,
     period_code VARCHAR(40) NOT NULL,
     metric_value DECIMAL(30,6) NULL,
@@ -375,8 +379,10 @@ FROM (
         ON c.registry_table = 'CONFIG_API_IA'
        AND c.registry_id = api.id
     LEFT JOIN Core_Storage_Provider p
-        ON c.registry_table = 'CORE_STORAGE_PROVIDER'
-       AND c.registry_id = p.storage_id
+        ON p.storage_id = COALESCE(
+            c.storage_id,
+            CASE WHEN c.registry_table = 'CORE_STORAGE_PROVIDER' THEN c.registry_id END
+        )
     WHERE c.provider_code IN ('CLOUDFLARE_R2', 'BACKBLAZE_B2')
       AND (
           (c.registry_table = 'CONFIG_API_IA' AND (api.id IS NULL OR api.ind_ativo = 1))
