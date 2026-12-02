@@ -32,11 +32,11 @@ Isso preserva os comportamentos próprios de cada API e impede que buckets perte
 
 A separação por provider deve ocorrer na coleta e normalização; o painel e o controle de alertas devem consumir um modelo comum.
 
-1. **Cloudinary:** manter `Cloudinary_Usage` como origem atual e acrescentar uma SP/adaptador que publique métricas no modelo normalizado, sem mudar `Config_API_IA.dsc_status`.
-2. **Backblaze B2:** criar o coletor que consulta o bucket de relatórios por API S3-compatible, uma tabela de ingestão diária quando necessária e uma SP que transforme as linhas do CSV Usage em métricas normalizadas. Respeitar escopos de bucket e transações em nível de conta.
-3. **Cloudflare R2:** criar o coletor por conta, uma tabela de ingestão quando necessária e uma SP que normalize storage por classe, operações e bandwidth.
-4. **Camada comum:** manter quota por provider/conta/métrica/período, leituras atuais, histórico e estado de alertas com chaves idempotentes.
-5. **Relatório global:** disponibilizar desde a primeira fase uma view ou SP que emita linhas para os três providers. Enquanto um coletor estiver pendente, mostrar `PENDENTE` ou `SEM_LEITURA`, sem inventar valores zero. Com a homologação de cada provider, os dados passam a aparecer sem refazer o relatório.
+1. **Base SQL e Cloudinary:** conferir `SHOW CREATE TABLE Cloudinary_Usage`, criar o contrato comum e uma SP/adaptador para publicar a leitura já coletada no modelo normalizado, sem mudar `Config_API_IA.dsc_status`. Entregar a view/SP global desde esta etapa, mostrando R2 e B2 como `PENDENTE` ou `SEM_LEITURA`.
+2. **Cloudflare R2 (primeiro novo coletor):** consultar as métricas da conta por API REST/GraphQL, mapear conta e buckets, e normalizar storage por classe, operações e bandwidth. Este é o primeiro provider novo recomendado porque oferece consultas programáticas diretas; evita depender da habilitação e do ciclo diário de relatório do B2.
+3. **Backblaze B2:** consultar por API S3-compatible o bucket de relatórios, ingerir o CSV Usage diário e normalizar storage, downloads/uploads e transações A–D. Confirmar leitura do relatório para B2-01 e B2-02.
+4. **Camada comum:** manter limites por provider/conta/métrica/período, leituras atuais, histórico e estado de alertas com chaves idempotentes.
+5. **Relatório global:** começar com Cloudinary e acrescentar R2 e B2 à mesma view/SP à medida que cada coletor for homologado. Enquanto uma leitura estiver pendente, mostrar `PENDENTE` ou `SEM_LEITURA`, sem inventar valores zero.
 
 Tabelas de ingestão específicas são úteis para preservar CSV/JSON e depurar cada API; elas não precisam virar três modelos finais incompatíveis. As SPs por provider calculam/unificam campos de origem e inserem snapshots no contrato comum. Uma avaliação central deduplica alertas e impede regras divergentes entre providers.
 
@@ -116,13 +116,12 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 
 ## Plano de implementação
 
-1. Inventariar IDs/aliases dos providers, contas de cobrança e buckets; declarar relações conta–bucket–storage.
-2. Confirmar limites que definem os 80% por provider e métrica. Usar quotas/plano Cloudinary, franquia/configuração R2 e quotas ou orçamento/caps B2 com unidade claramente descrita.
-3. Confirmar acesso de leitura para GraphQL/R2 e disponibilidade dos Usage Reports B2; criar credenciais somente de leitura fora do Git e dos exports sanitizados.
-4. O painel inicial será SQL/SP; confirmar destinatários do e-mail e remetente operacional.
-5. Versionar DDL e contratos normalizados; implementar coletores em workflows separados e o subfluxo comum.
-6. Validar leituras abaixo/no/acima do limiar, deduplicação, troca de período, buckets duplicados, erro/staleness e ausência de dados sensíveis.
-7. Exportar e auditar os workflows sanitizados. Ativar gradualmente depois de comparar a primeira leitura com os painéis dos providers.
+1. **Iniciar pela base SQL:** obter `SHOW CREATE TABLE Cloudinary_Usage`, conferir chaves e período dos dados, definir o contrato normalizado e os limites por métrica; criar a SP/adaptador Cloudinary e a view/SP global inicial.
+2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar token somente leitura, `accountTag`, conta/buckets e limites por classe/métrica; coletar as métricas via API REST/GraphQL e carregar a estrutura normalizada.
+3. **Implementar Backblaze B2 em seguida:** verificar para B2-01 e B2-02 acesso somente leitura ao bucket de relatórios e ao CSV Usage diário via API S3-compatible; então criar ingestão e SP de normalização.
+4. Confirmar aliases, contas de cobrança e relações conta–bucket para os três providers; registrar quota e vigência de cada métrica.
+5. Homologar frescor, idempotência, buckets duplicados, leitura ausente/stale e cálculo abaixo/no/acima de 80%; só então habilitar e-mail com destinatários definidos.
+6. Exportar e auditar os workflows sanitizados; ativar a coleta gradualmente após comparar cada primeira leitura com a API/relatório oficial do provider.
 
 ## Gates pendentes
 
