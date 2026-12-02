@@ -88,9 +88,11 @@ Assinatura recebida: SP_Core_Storage_Finaliza(p_storage_id, p_reservation_token,
 
 Repositórios relacionados: M360-Manager-Storage-Provider mantém workflow, Workers, SQL e documentação; m360-External-Featured-Media mantém o plugin WordPress.
 
-## Monitoramento global
+## Relatório de uso Cloudinary e monitoramento global
 
-O usuário definiu que as consultas de uso devem vir das APIs e que o primeiro relatório será SQL/SP. A implementação deve ler a persistência homologada do Core e Cloudinary_Usage. Não criar catálogo paralelo nem sobrescrever dsc_status como percentual.
+O usuário confirmou que a única rotina existente que registra métricas é o fluxo "FLUXO | Cloudinary Gestão de Contas", dedicado às contas e cotas Cloudinary. Ele consulta a API e atualiza a leitura corrente em Cloudinary_Usage. O SQL versionado em sql/001_monitoramento_global.sql reproduz a consulta aceita pelo usuário: liga Config_API_IA.id a Cloudinary_Usage.api_id, lista somente contas Cloudinary ativas e preserva contas sem leitura por meio de LEFT JOIN. status_legado é o cadastro em Config_API_IA; status_operacional e métricas vêm da leitura da API.
+
+A coleta de uso deve continuar sendo feita pelas APIs e o relatório inicial será SQL/SP. Core_Storage_Provider foi indicado pelo usuário como fonte operacional de cotas e comportamento de storage; porém, o schema e as duas procedures compartilhadas até aqui registram seleção, acesso, contagem, reserva, status e bloqueio, sem mostrar uma rotina que grave métricas quantitativas de quota. Não há rotina de gravação de métricas B2/R2 confirmada. Localizar o mecanismo Core homologado antes de decidir se existe lacuna ou estrutura a reutilizar; não duplicar cadastros nem sobrescrever dsc_status como percentual.
 
 A auditoria SQL versionada em sql/001_monitoramento_global.sql é somente leitura; ela não cria tabelas, views ou procedures. Antes de fechar a view global, faltam:
 
