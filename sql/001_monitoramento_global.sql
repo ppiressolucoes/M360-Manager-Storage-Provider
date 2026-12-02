@@ -46,25 +46,32 @@ FROM Config_API_IA
 WHERE LOWER(dsc_plataforma) IN ('cloudinary', 'cloudflare')
 ORDER BY dsc_plataforma, id;
 
--- 3) Leitura atual do Cloudinary já armazenada pelo coletor API existente.
--- O export disponível faz upsert por api_id; verificar se existe histórico separado.
+-- 3) Relatório de uso Cloudinary aceito pelo usuário.
+-- O fluxo "FLUXO | Cloudinary Gestão de Contas" é a rotina confirmada que consulta
+-- a API e atualiza a leitura corrente em Cloudinary_Usage por api_id.
+-- status_legado vem do cadastro da conta; status_operacional vem da leitura de uso.
+-- STATUS DE USABILIDADE CLOUDINARY
 SELECT
     c.id AS api_id,
-    c.dsc_plataforma,
-    c.ind_ativo,
+    c.dsc_url_servico AS cloud_name,
+    c.dsc_email_cad AS account_email,
+    c.dsc_status AS status_legado,
+    u.checked_at,
+    u.status_operacional,
     u.credit_used,
     u.credit_limit,
     u.credit_percent,
+    u.credit_available,
     u.transformation_usage,
     u.bandwidth_bytes,
     u.storage_bytes,
-    u.checked_at,
     u.http_status
 FROM Config_API_IA c
 LEFT JOIN Cloudinary_Usage u
     ON u.api_id = c.id
-WHERE LOWER(c.dsc_plataforma) = 'cloudinary'
-ORDER BY c.id;
+WHERE c.ind_ativo = 1
+  AND c.dsc_plataforma = 'cloudinary'
+ORDER BY c.dth_acesso ASC, c.id;
 
 -- 4) Localizar tabelas existentes de uso, quota e histórico no schema atual.
 SELECT
