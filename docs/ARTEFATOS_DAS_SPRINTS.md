@@ -9,6 +9,7 @@
 | Gestão Cloudinary | workflows/n8n/cloudinary-gestao-contas/CORE_Cloudinary_Gestao_de_Contas.json | Anexo 14/10 sanitizado; não reimportado/testado |
 | Code nodes gestão | workflows/n8n/cloudinary-gestao-contas/nodes/ | Extração fiel do export sanitizado |
 | Procedures MySQL | database/mysql/procedures/ | Reconstrução da versão completa fornecida no chat UTC−3; não dump da produção |
+| Estrutura Core e ciclo de procedures | docs/ARQUITETURA_CORE_MANAGER_STORAGE_PROVIDER_2026-12-02.md | Schemas e SPs fornecidos pelo usuário; sem conferência no banco/runtime |
 | Worker B2 | workers/flow-b2-storage-proxy-hml.mjs | Fonte atual inclui reconciliação candidata ainda não implantada; versão anterior teve implantação/testes reais relatados pelo usuário |
 | Retry n8n v1 | workflows/n8n/storage-media-external/retry-v1/ | Candidato preparado após falha real de 23/10; não importado/homologado |
 | Plugin WordPress | plugin/wordpress/m360-core-media-storage-external/ | Baseline existente e release 0.1.9, preservados |
