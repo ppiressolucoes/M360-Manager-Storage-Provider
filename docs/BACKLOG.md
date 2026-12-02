@@ -19,7 +19,7 @@ Atualizado em 02/12/2026, Brasília. Referências: [inventário atual](INVENTARI
 | P1 | Observabilidade B2 degradada | Worker informa `lookup_status` e `lookup_bypassed`, mas sucesso com bypass ainda não gera sinal operacional | Persistir os campos na finalização e alertar quando `lookup_bypassed=true` |
 | P0 | Registro de mídia WP M360 | v0.3 liga erro a Wait 120s e retorna ao registro sem refazer storage; faltam classificação, limite e restauração de contexto | Inserir gates antes de publicar e recuperar export sanitizado para auditoria |
 | P2 | Retry de até três tentativas | v0.4 homologada em falha real: B2 falhou, retry reservou R2 e concluiu com sucesso | Aplicar classificador candidato e publicar/auditar v0.5 |
-| P1 | Monitoramento global de uso — Cloudinary, B2 e R2 | Proposta consolidada; ainda não implantada | Iniciar base SQL/SP com Cloudinary; implementar Cloudflare R2 via API como primeiro coletor novo; depois validar CSV Usage via API para B2-01/B2-02; consultar [plano](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md) |
+| P1 | Monitoramento global de uso — Cloudinary, B2 e R2 | Script SQL inicial versionado para revisão; ainda não aplicado | Conferir DDL real de Config_API_IA/Cloudinary_Usage e revisar [script SQL](../sql/001_monitoramento_global.sql); depois implementar Cloudflare R2 via API e validar CSV Usage via API em B2-01/B2-02; consultar [plano](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md) |
 | P4 | Entrega R2 de produção | URLs `r2.dev` usadas em homologação | Planejar domínio/CDN, compatibilidade e rollback |
 | Aguardar | OCI | Apenas sugestão | Reavaliar somente se priorizado |
 
