@@ -37,7 +37,6 @@ ORDER BY provider, prioridade, storage_id;
 SELECT
     id,
     dsc_plataforma,
-    dsc_url_servico,
     ind_ativo,
     dth_acesso,
     dth_bloqueio_ate,
@@ -52,7 +51,6 @@ ORDER BY dsc_plataforma, id;
 SELECT
     c.id AS api_id,
     c.dsc_plataforma,
-    c.dsc_url_servico,
     c.ind_ativo,
     u.credit_used,
     u.credit_limit,
