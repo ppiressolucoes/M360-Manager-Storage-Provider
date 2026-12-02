@@ -14,6 +14,10 @@ O primeiro painel será consultado por SQL ou Stored Procedure no banco, conform
 
 O fluxo Cloudinary fornecido pelo usuário já coleta `GET /usage` através do Worker, valida a resposta e grava os dados em `Cloudinary_Usage`. A consulta usada para listar `Config_API_IA` mostra cadastro/status legado; não é a leitura consolidada do uso. A nova visão deve ler `Cloudinary_Usage` e os registros dos outros providers, sem sobrescrever `Config_API_IA.dsc_status`.
 
+Reutilizar `Config_API_IA.id` como identidade de cadastro da conta Cloudinary e `Core_Storage_Provider.storage_id`/metadados como cadastro de B2 e R2; não criar um segundo cadastro de contas. A coleta não deve ler nem copiar `dsc_api_key`, `dsc_api_secret` ou segredos referenciados por `credential_ref`. `num_count`, `dsc_status` e `dth_acesso` pertencem à operação/seleção e não são cotas nem histórico de uso.
+
+No export Cloudinary fornecido, o fluxo faz upsert de `Cloudinary_Usage` por `api_id` e atualiza a mesma linha. Não foi demonstrada uma tabela append-only de histórico. Reaproveitar essa tabela como leitura atual; acrescentar histórico somente após conferir se já existe uma estrutura histórica no banco.
+
 Os exports de 20/11 informados pelo usuário indicam a versão WordPress 0.1.12 em produção no Mengão 360 e no PEL. Essa informação é contexto fornecido pelo usuário; este documento não valida a implantação do pacote nem o estado atual dos workflows ativos.
 
 ## Desenho recomendado
@@ -76,16 +80,16 @@ O CSV Usage contém linhas por bucket com `stored_gb`, `storage_byte_hours`, `do
 
 ## Modelo de dados proposto
 
-Criar configuração e fatos de monitoramento sem credenciais:
+Reutilizar os cadastros existentes: `Config_API_IA` para Cloudinary e `Core_Storage_Provider` para os registros B2/R2. O SQL proposto acrescenta somente fatos/configuração de monitoramento, sem duplicar o catálogo de contas:
 
-- `Storage_Usage_Account`: provider, alias, referência lógica da conta, storages/buckets associados, classe de armazenamento, ciclo e configuração de limites. Não armazenar API secrets.
-- `Storage_Usage_Current`: uma leitura mais recente por conta, métrica e período, com valor usado, limite, unidade, percentagem, data da fonte, hora da coleta e estado da leitura.
-- `Storage_Usage_History`: snapshots append-only para tendência e auditoria.
+- `Storage_Usage_Limit`: limite e limiar por identidade de conta da API, métrica e período, com fonte e vigência.
+- `Storage_Usage_Current`: leitura atual por conta/métrica/período, com alias e linhagem para `Config_API_IA.id` ou `Core_Storage_Provider.storage_id`.
+- `Storage_Usage_History`: snapshots append-only para tendência e auditoria, se a checagem confirmar que não há histórico existente.
 - `Storage_Usage_Alert_State`: limiar, período, estado de cruzamento, data do último e-mail e chave de deduplicação.
 
-Chaves únicas devem usar a identidade da conta do provider, métrica e janela/período. O mapeamento de múltiplos buckets para uma mesma conta deve ser explícito, para somar buckets quando a métrica permitir e contar o limite da conta uma única vez. O painel pode ser uma view, por exemplo `vw_Storage_Usage_Global`, que devolve provider, alias, métrica, usado, limite, percentual, janela e atualização.
+A chave de quota é a identidade do escopo de cobrança retornada/consultada pela API; a linhagem aponta ao cadastro homologado. Para R2/B2, confirmar se cada linha de `Core_Storage_Provider` representa uma conta ou um bucket. Se vários buckets compartilham uma conta, agregá-los sob o mesmo escopo da API e contar o limite uma vez. A view `vw_Storage_Usage_Global` devolve provider, alias, métrica, usado, limite, percentual, janela e atualização.
 
-A primeira versão do script está em [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql). Ela cria o contrato compartilhado e a view/SP inicial, lê Cloudinary a partir de `Cloudinary_Usage` alimentada pela API e representa R2/B2 sem leitura como pendentes. O script é uma proposta versionada: conferir `SHOW CREATE TABLE Config_API_IA` e `SHOW CREATE TABLE Cloudinary_Usage` no runtime antes de aplicar.
+A primeira versão do script está em [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql). Ela cria o contrato compartilhado e a view/SP inicial, lê Cloudinary a partir de `Cloudinary_Usage` alimentada pela API e representa R2/B2 sem leitura como pendentes. O script é uma proposta versionada: conferir `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider` e `SHOW CREATE TABLE Cloudinary_Usage` no runtime antes de aplicar.
 
 ## Definição do percentual de 80%
 
@@ -118,7 +122,7 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 
 ## Plano de implementação
 
-1. **Revisar a base SQL versionada:** comparar [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) com `SHOW CREATE TABLE Config_API_IA` e `SHOW CREATE TABLE Cloudinary_Usage`; ajustar diferenças, aplicar primeiro em homologação e conferir o resultado da view/SP global.
+1. **Revisar a base SQL versionada:** comparar [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) com `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider` e `SHOW CREATE TABLE Cloudinary_Usage`; ajustar diferenças, aplicar primeiro em homologação e conferir o resultado da view/SP global.
 2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar token somente leitura, `accountTag`, conta/buckets e limites por classe/métrica; coletar as métricas via API REST/GraphQL e carregar a estrutura normalizada.
 3. **Implementar Backblaze B2 em seguida:** verificar para B2-01 e B2-02 acesso somente leitura ao bucket de relatórios e ao CSV Usage diário via API S3-compatible; então criar ingestão e SP de normalização.
 4. Confirmar aliases, contas de cobrança e relações conta–bucket para os três providers; registrar quota e vigência de cada métrica.
@@ -128,9 +132,9 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 ## Gates pendentes
 
 - Limites por métrica: confirmar se o escopo é franquia/limite técnico ou orçamento financeiro; o padrão proposto é percentual do limite por métrica/conta/período.
-- Mapeamento de cada conta de cobrança para alias e buckets; em especial, se B2-01/B2-02 e os IDs R2 compartilham contas.
+- Mapeamento entre cada escopo de cobrança da API e os registros `Core_Storage_Provider`; confirmar se várias linhas/buckets compartilham uma conta para evitar duplicar limites.
 - Confirmar que o CSV Usage e o bucket de relatórios estão acessíveis nas contas B2-01 e B2-02.
 - Destinatários e remetente de e-mail.
-- Acesso ao DDL real antes de aplicar migração: conferir `SHOW CREATE TABLE Cloudinary_Usage` e regras de unicidade.
+- Acesso ao DDL real antes de aplicar migração: conferir `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider`, `SHOW CREATE TABLE Cloudinary_Usage` e eventuais tabelas históricas já existentes.
 
 Nenhum workflow ou banco foi alterado como parte desta proposta.
