@@ -5,24 +5,18 @@
 --   SHOW CREATE TABLE Config_API_IA;
 --   SHOW CREATE TABLE Cloudinary_Usage;
 -- Este script não altera essas tabelas nem contém credenciais.
+-- Reutiliza Config_API_IA/Cloudinary_Usage para Cloudinary e Core_Storage_Provider para R2/B2.
+-- Não usa num_count, dsc_status, dth_acesso ou chaves como métricas de consumo.
+-- provider_account_key é o identificador de escopo retornado/consultado pela API;
+-- registry_table/registry_id guardam a linhagem para as tabelas já homologadas.
 -- A coleta dos providers deve continuar sendo feita pelas APIs oficiais.
-
-CREATE TABLE IF NOT EXISTS Storage_Usage_Account (
-    provider_code VARCHAR(24) NOT NULL,
-    provider_account_key VARCHAR(128) NOT NULL,
-    account_alias VARCHAR(160) NOT NULL,
-    ind_ativo TINYINT(1) NOT NULL DEFAULT 1,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (provider_code, provider_account_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS Storage_Usage_Limit (
     provider_code VARCHAR(24) NOT NULL,
     provider_account_key VARCHAR(128) NOT NULL,
     metric_code VARCHAR(48) NOT NULL,
     period_code VARCHAR(40) NOT NULL,
-    limit_value DECIMAL(24,6) NOT NULL,
+    limit_value DECIMAL(30,6) NOT NULL,
     threshold_percent DECIMAL(5,2) NOT NULL DEFAULT 80.00,
     unit_code VARCHAR(24) NOT NULL,
     source_description VARCHAR(255) NULL,
@@ -37,10 +31,13 @@ CREATE TABLE IF NOT EXISTS Storage_Usage_Limit (
 CREATE TABLE IF NOT EXISTS Storage_Usage_Current (
     provider_code VARCHAR(24) NOT NULL,
     provider_account_key VARCHAR(128) NOT NULL,
+    account_alias VARCHAR(160) NOT NULL,
+    registry_table VARCHAR(32) NULL,
+    registry_id INT NULL,
     metric_code VARCHAR(48) NOT NULL,
     period_code VARCHAR(40) NOT NULL,
-    metric_value DECIMAL(24,6) NULL,
-    limit_value DECIMAL(24,6) NULL,
+    metric_value DECIMAL(30,6) NULL,
+    limit_value DECIMAL(30,6) NULL,
     percent_used DECIMAL(9,4) NULL,
     unit_code VARCHAR(24) NOT NULL,
     source_updated_at DATETIME NULL,
@@ -56,10 +53,13 @@ CREATE TABLE IF NOT EXISTS Storage_Usage_History (
     collection_id CHAR(36) NOT NULL,
     provider_code VARCHAR(24) NOT NULL,
     provider_account_key VARCHAR(128) NOT NULL,
+    account_alias VARCHAR(160) NOT NULL,
+    registry_table VARCHAR(32) NULL,
+    registry_id INT NULL,
     metric_code VARCHAR(48) NOT NULL,
     period_code VARCHAR(40) NOT NULL,
-    metric_value DECIMAL(24,6) NULL,
-    limit_value DECIMAL(24,6) NULL,
+    metric_value DECIMAL(30,6) NULL,
+    limit_value DECIMAL(30,6) NULL,
     percent_used DECIMAL(9,4) NULL,
     unit_code VARCHAR(24) NOT NULL,
     source_updated_at DATETIME NULL,
@@ -351,30 +351,17 @@ FROM (
     UNION ALL
 
     SELECT
-        c.provider_code, c.provider_account_key, a.account_alias, c.metric_code, c.period_code,
-        c.metric_value, c.limit_value, c.percent_used, c.unit_code, c.source_updated_at,
-        c.collected_at, c.read_status
+        c.provider_code,
+        c.provider_account_key,
+        COALESCE(NULLIF(c.account_alias, ''), NULLIF(p.storage_alias, ''), NULLIF(p.account_email, ''), c.provider_account_key),
+        c.metric_code, c.period_code, c.metric_value, c.limit_value, c.percent_used, c.unit_code,
+        c.source_updated_at, c.collected_at, c.read_status
     FROM Storage_Usage_Current c
-    INNER JOIN Storage_Usage_Account a
-        ON a.provider_code = c.provider_code
-       AND a.provider_account_key = c.provider_account_key
-       AND a.ind_ativo = 1
+    LEFT JOIN Core_Storage_Provider p
+        ON c.registry_table = 'CORE_STORAGE_PROVIDER'
+       AND c.registry_id = p.storage_id
     WHERE c.provider_code IN ('CLOUDFLARE_R2', 'BACKBLAZE_B2')
-
-    UNION ALL
-
-    SELECT
-        a.provider_code, a.provider_account_key, a.account_alias, 'SEM_LEITURA', 'N/A',
-        NULL, NULL, NULL, 'n/a', NULL, NULL, 'PENDENTE'
-    FROM Storage_Usage_Account a
-    WHERE a.provider_code IN ('CLOUDFLARE_R2', 'BACKBLAZE_B2')
-      AND a.ind_ativo = 1
-      AND NOT EXISTS (
-          SELECT 1
-          FROM Storage_Usage_Current c
-          WHERE c.provider_code = a.provider_code
-            AND c.provider_account_key = a.provider_account_key
-      )
+      AND (p.storage_id IS NULL OR p.ind_ativo = 1)
 
     UNION ALL
 
@@ -394,8 +381,8 @@ FROM (
         NULL, NULL, NULL, 'n/a', NULL, NULL, 'PENDENTE_CONFIG'
     FROM DUAL
     WHERE NOT EXISTS (
-        SELECT 1 FROM Storage_Usage_Account
-        WHERE provider_code = 'CLOUDFLARE_R2' AND ind_ativo = 1
+        SELECT 1 FROM Storage_Usage_Current
+        WHERE provider_code = 'CLOUDFLARE_R2'
     )
 
     UNION ALL
@@ -405,8 +392,8 @@ FROM (
         NULL, NULL, NULL, 'n/a', NULL, NULL, 'PENDENTE_CONFIG'
     FROM DUAL
     WHERE NOT EXISTS (
-        SELECT 1 FROM Storage_Usage_Account
-        WHERE provider_code = 'BACKBLAZE_B2' AND ind_ativo = 1
+        SELECT 1 FROM Storage_Usage_Current
+        WHERE provider_code = 'BACKBLAZE_B2'
     )
 ) r
 LEFT JOIN Storage_Usage_Limit l
