@@ -12,7 +12,7 @@ O primeiro painel será consultado por SQL ou Stored Procedure no banco, conform
 
 ## Estado conhecido
 
-O fluxo Cloudinary fornecido pelo usuário já coleta `GET /usage` através do Worker, valida a resposta e grava os dados em `Cloudinary_Usage`. A consulta usada para listar `Config_API_IA` mostra cadastro/status legado; não é a leitura consolidada do uso. A nova visão deve ler `Cloudinary_Usage` e os registros dos outros providers, sem sobrescrever `Config_API_IA.dsc_status`.
+A única rotina existente confirmada pelo usuário que registra métricas é o fluxo `FLUXO | Cloudinary Gestão de Contas`: consulta o endpoint de uso pela API, valida e normaliza a resposta e atualiza `Cloudinary_Usage` por `api_id`. A consulta abaixo é o relatório Cloudinary aceito para acompanhar essa leitura corrente. Ela mostra o cadastro/status legado e, separadamente, o status e as métricas retornadas pela API. Para B2 e R2, ainda não há rotina de registro de métricas confirmada.
 
 Conforme esclarecido pelo usuário, `Config_API_IA` é a fonte das chaves e credenciais de API, enquanto `Core_Storage_Provider` é a fonte operacional para monitoramento e registro de cotas/comportamento de uso do storage. A execução fornecida da reserva confirma R2-02 em `Core_Storage_Provider.storage_id=11`. A captura de plataformas mostra `dsc_plataforma='cloudflare'` para Cloudflare IA e Storage, então o campo sozinho não identifica a finalidade. A SP de reserva registra seleção/acesso e consulta o cadastro; ela não basta para explicar o caminho de gravação das cotas. Localizar a rotina que atualiza o estado de uso e as tabelas de histórico antes de criar qualquer estrutura paralela. Não ler nem copiar `dsc_api_key`, `dsc_api_secret` ou segredos referenciados por `credential_ref`.
 
@@ -21,6 +21,37 @@ No export Cloudinary fornecido, o fluxo faz upsert de `Cloudinary_Usage` por `ap
 A execução fornecida de `CALL SP_Core_Storage_Reserva(NULL, 3)` retornou `storage_id=11`, provider `cloudflare_r2` e alias `R2-02`. Esse é o registro operacional/bucket em `Core_Storage_Provider`, não uma leitura de uso. Na definição anexada, a procedure resolve credenciais de `Config_API_IA` apenas no ramo Cloudinary; o R2 não recebe ali um vínculo à credencial Analytics. O relatório poderá ligar a leitura ao `storage_id`, mas ainda é necessário identificar qual linha Cloudflare de `Config_API_IA` fornece a API de métricas.
 
 Os exports de 20/11 informados pelo usuário indicam a versão WordPress 0.1.12 em produção no Mengão 360 e no PEL. Essa informação é contexto fornecido pelo usuário; este documento não valida a implantação do pacote nem o estado atual dos workflows ativos.
+
+## Relatório Cloudinary aceito
+
+O usuário forneceu e aceitou esta consulta somente leitura para o status de uso Cloudinary. Ela preserva contas ativas sem leitura atual e separa o status legado da leitura operacional:
+
+```sql
+-- STATUS DE USABILIDADE CLOUDINARY
+SELECT
+    c.id AS api_id,
+    c.dsc_url_servico AS cloud_name,
+    c.dsc_email_cad AS account_email,
+    c.dsc_status AS status_legado,
+    u.checked_at,
+    u.status_operacional,
+    u.credit_used,
+    u.credit_limit,
+    u.credit_percent,
+    u.credit_available,
+    u.transformation_usage,
+    u.bandwidth_bytes,
+    u.storage_bytes,
+    u.http_status
+FROM Config_API_IA c
+LEFT JOIN Cloudinary_Usage u
+    ON u.api_id = c.id
+WHERE c.ind_ativo = 1
+  AND c.dsc_plataforma = 'cloudinary'
+ORDER BY c.dth_acesso ASC, c.id;
+```
+
+A consulta corresponde aos campos gravados pelo fluxo Cloudinary em `Cloudinary_Usage`. Esse fluxo faz upsert da leitura atual por `api_id`; a consulta não representa histórico append-only e não agrega B2/R2.
 
 ## Desenho recomendado
 
