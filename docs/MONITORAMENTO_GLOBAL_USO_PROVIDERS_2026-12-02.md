@@ -14,7 +14,7 @@ O primeiro painel será consultado por SQL ou Stored Procedure no banco, conform
 
 O fluxo Cloudinary fornecido pelo usuário já coleta `GET /usage` através do Worker, valida a resposta e grava os dados em `Cloudinary_Usage`. A consulta usada para listar `Config_API_IA` mostra cadastro/status legado; não é a leitura consolidada do uso. A nova visão deve ler `Cloudinary_Usage` e os registros dos outros providers, sem sobrescrever `Config_API_IA.dsc_status`.
 
-Reutilizar `Config_API_IA` como cadastro de contas de API do Cloudinary e da Cloudflare (IA e Storage), distinguindo as linhas pelo valor de `dsc_plataforma`; não criar outro cadastro de API. Para R2, vincular a leitura à linha Storage da Cloudflare. `Core_Storage_Provider.storage_id`/metadados continuam como cadastro operacional de providers, buckets e uploads; B2 usa esse cadastro quando for sua fonte vigente. A coleta não deve ler nem copiar `dsc_api_key`, `dsc_api_secret` ou segredos referenciados por `credential_ref`. `num_count`, `dsc_status` e `dth_acesso` pertencem à operação/seleção e não são cotas nem histórico de uso.
+Reutilizar `Config_API_IA` como cadastro de contas de API do Cloudinary e da Cloudflare (IA e Storage), sem criar outro cadastro. A captura enviada mostra apenas `dsc_plataforma='cloudflare'`, compartilhado pelas duas finalidades; esse campo sozinho não identifica a linha Storage. O coletor R2 exige um discriminador não secreto validado (por exemplo, finalidade explícita ou URL de serviço claramente tipada) antes de selecionar a conta. `Core_Storage_Provider.storage_id`/metadados continuam como cadastro operacional de providers, buckets e uploads; B2 usa esse cadastro quando for sua fonte vigente. A coleta não deve ler nem copiar `dsc_api_key`, `dsc_api_secret` ou segredos referenciados por `credential_ref`. `num_count`, `dsc_status` e `dth_acesso` pertencem à operação/seleção e não são cotas nem histórico de uso.
 
 No export Cloudinary fornecido, o fluxo faz upsert de `Cloudinary_Usage` por `api_id` e atualiza a mesma linha. Não foi demonstrada uma tabela append-only de histórico. Reaproveitar essa tabela como leitura atual; acrescentar histórico somente após conferir se já existe uma estrutura histórica no banco.
 
@@ -54,7 +54,7 @@ Fontes: [Cloudinary Admin API — Usage](https://cloudinary.com/documentation/ad
 
 ### Cloudflare R2
 
-Usar a conta Cloudflare Storage cadastrada em `Config_API_IA` (filtrada pelo valor exato de `dsc_plataforma`; não selecionar a conta Cloudflare de IA), e os metadados de bucket de `Core_Storage_Provider` quando necessários. Consultar a API REST de métricas de conta para storage por classe e os datasets GraphQL para operações, storage e bandwidth. Analytics exige o filtro `accountTag`; as consultas aceitam até 31 dias. O dataset de bandwidth não inclui transferências menores que 100 KiB, então o campo não representa todos os bytes de transferência.
+Usar a conta Cloudflare Storage cadastrada em `Config_API_IA`; como IA e Storage compartilham `dsc_plataforma='cloudflare'`, filtrar por outro discriminador não secreto validado, e os metadados de bucket de `Core_Storage_Provider` quando necessários. Consultar a API REST de métricas de conta para storage por classe e os datasets GraphQL para operações, storage e bandwidth. Analytics exige o filtro `accountTag`; as consultas aceitam até 31 dias. O dataset de bandwidth não inclui transferências menores que 100 KiB, então o campo não representa todos os bytes de transferência.
 
 As porcentagens precisam de limites identificados por conta, métrica e classe de armazenamento. A documentação atual lista franquias mensais de Standard para storage, Class A e Class B; Infrequent Access não recebe essa franquia e tem tarifa de retrieval. Não inferir a classe nem congelar preços/limites no Code node: guardar os limites em configuração revisável, com fonte e data de vigência.
 
@@ -80,7 +80,7 @@ O CSV Usage contém linhas por bucket com `stored_gb`, `storage_byte_hours`, `do
 
 ## Modelo de dados proposto
 
-Reutilizar os cadastros existentes: `Config_API_IA` para contas de API Cloudinary e Cloudflare, e `Core_Storage_Provider` para configuração operacional de buckets/providers e o cadastro B2 vigente. O coletor R2 deve filtrar a linha Cloudflare de Storage por `dsc_plataforma`, sem incluir as contas Cloudflare de IA. O SQL acrescenta fatos/configuração de monitoramento, sem duplicar esses catálogos:
+Reutilizar os cadastros existentes: `Config_API_IA` para contas de API Cloudinary e Cloudflare, e `Core_Storage_Provider` para configuração operacional de buckets/providers e o cadastro B2 vigente. A captura confirma que `dsc_plataforma` não distingue Cloudflare IA de Storage. O coletor R2 deve usar outro discriminador não secreto já existente ou uma finalidade explícita, sem incluir contas de IA. O SQL acrescenta fatos/configuração de monitoramento, sem duplicar esses catálogos:
 
 - `Storage_Usage_Limit`: limite e limiar por identidade de conta da API, métrica e período, com fonte e vigência.
 - `Storage_Usage_Current`: leitura atual por conta/métrica/período, com alias e linhagem para `Config_API_IA.id` (Cloudinary/Cloudflare) ou `Core_Storage_Provider.storage_id` (quando aplicável a B2).
@@ -123,7 +123,7 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 ## Plano de implementação
 
 1. **Revisar a base SQL versionada:** comparar [001_monitoramento_global.sql](../sql/001_monitoramento_global.sql) com `SHOW CREATE TABLE Config_API_IA`, `SHOW CREATE TABLE Core_Storage_Provider` e `SHOW CREATE TABLE Cloudinary_Usage`; ajustar diferenças, aplicar primeiro em homologação e conferir o resultado da view/SP global.
-2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar as linhas `dsc_plataforma` de Cloudflare IA e Storage, token somente leitura, `accountTag`, vínculo com buckets e limites por classe/métrica; coletar as métricas via API REST/GraphQL e carregar a estrutura normalizada.
+2. **Implementar Cloudflare R2 como primeiro coletor novo:** validar o discriminador não secreto entre contas Cloudflare IA e Storage, token somente leitura, `accountTag`, vínculo com buckets e limites por classe/métrica; coletar as métricas via API REST/GraphQL e carregar a estrutura normalizada.
 3. **Implementar Backblaze B2 em seguida:** verificar para B2-01 e B2-02 acesso somente leitura ao bucket de relatórios e ao CSV Usage diário via API S3-compatible; então criar ingestão e SP de normalização.
 4. Confirmar aliases, contas de cobrança e relações conta–bucket para os três providers; registrar quota e vigência de cada métrica.
 5. Homologar frescor, idempotência, buckets duplicados, leitura ausente/stale e cálculo abaixo/no/acima de 80%; só então habilitar e-mail com destinatários definidos.
@@ -132,7 +132,7 @@ Preservar a frequência atual do coletor Cloudinary até conferir o schedule efe
 ## Gates pendentes
 
 - Limites por métrica: confirmar se o escopo é franquia/limite técnico ou orçamento financeiro; o padrão proposto é percentual do limite por métrica/conta/período.
-- Confirmar os valores reais de `Config_API_IA.dsc_plataforma` para separar Cloudflare IA de Cloudflare Storage e mapear os `accountTag`s.
+- Definir o discriminador não secreto que separa as contas Cloudflare IA e Storage; a evidência atual confirma que `dsc_plataforma='cloudflare'` para ambas. Se nenhum campo existente distinguir a finalidade, avaliar um campo explícito de serviço, sem criar um cadastro paralelo.
 - Mapeamento entre cada escopo de cobrança da API e os registros `Core_Storage_Provider`; confirmar se várias linhas/buckets compartilham uma conta para evitar duplicar limites.
 - Confirmar que o CSV Usage e o bucket de relatórios estão acessíveis nas contas B2-01 e B2-02.
 - Destinatários e remetente de e-mail.
