@@ -24,15 +24,13 @@ Os exports de 20/11 informados pelo usuário indicam a versão WordPress 0.1.12 
 
 ## Desenho recomendado
 
-Manter coletores por provider e uma camada comum de persistência, classificação e alerta:
+Reaproveitar os responsáveis atuais por cada dado:
 
-1. O coletor Cloudinary reaproveita o fluxo existente e grava também no contrato comum.
-2. Um coletor R2 consulta métricas da conta Cloudflare e, quando necessário, os datasets de Analytics por bucket.
-3. Um coletor B2 ingere os relatórios diários de uso ou usa a alternativa operacional aprovada quando relatórios não estiverem disponíveis.
-4. Um subfluxo comum normaliza métricas, atualiza leituras atuais, mantém histórico e avalia limiares.
-5. Uma view SQL expõe o painel geral. O envio de e-mail é deduplicado pelo estado do alerta.
-
-Isso preserva os comportamentos próprios de cada API e impede que buckets pertencentes à mesma conta multipliquem o limite ou o alerta.
+1. `Config_API_IA` fornece as credenciais de API; os segredos não entram no relatório nem em novas tabelas.
+2. `Core_Storage_Provider` mantém o estado, as cotas e o comportamento de uso dos storages; os coletores consultam as APIs e atualizam esse modelo pelas rotinas homologadas.
+3. O monitor Cloudinary continua lendo `Cloudinary_Usage`, ligado a `Config_API_IA.id`.
+4. Uma view/SP global consolida as leituras já persistidas no Core e no Cloudinary. Só haverá estrutura adicional para métricas ou histórico se a auditoria comprovar que o modelo existente não cobre algum dado.
+5. O alerta de 80% consome o estado/quota do Core por métrica e período, sem somar métricas de unidades diferentes.
 
 ## Estrutura por provider e entregas incrementais
 
