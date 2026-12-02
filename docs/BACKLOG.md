@@ -19,7 +19,7 @@ Atualizado em 02/12/2026, Brasília. Referências: [inventário atual](INVENTARI
 | P1 | Observabilidade B2 degradada | Worker informa `lookup_status` e `lookup_bypassed`, mas sucesso com bypass ainda não gera sinal operacional | Persistir os campos na finalização e alertar quando `lookup_bypassed=true` |
 | P0 | Registro de mídia WP M360 | v0.3 liga erro a Wait 120s e retorna ao registro sem refazer storage; faltam classificação, limite e restauração de contexto | Inserir gates antes de publicar e recuperar export sanitizado para auditoria |
 | P2 | Retry de até três tentativas | v0.4 homologada em falha real: B2 falhou, retry reservou R2 e concluiu com sucesso | Aplicar classificador candidato e publicar/auditar v0.5 |
-| P1 | Monitoramento global de uso — Cloudinary, B2 e R2 | Auditoria SQL somente leitura; Core é a fonte de cotas/uso conforme definição do usuário | Localizar rotina Core que grava cotas e histórico; ligar R2-02 (`storage_id=11`) à conta Cloudflare Storage em `Config_API_IA`; revisar [auditoria SQL](../sql/001_monitoramento_global.sql); então criar view/SP global sobre o modelo existente; consultar [plano](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md) |
+| P1 | Monitoramento global de uso — Cloudinary, B2 e R2 | Arquitetura e SPs Reserva/Finaliza registradas; ainda não aplicado | Identificar rotina Core que grava cotas/métricas e histórico; ligar R2-02 (`storage_id=11`) à conta Cloudflare Storage em `Config_API_IA`; consultar [auditoria SQL](../sql/001_monitoramento_global.sql) e [inventário da arquitetura](ARQUITETURA_CORE_MANAGER_STORAGE_PROVIDER_2026-12-02.md); então elaborar view/SP sobre o modelo existente; consultar [plano](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md) |
 | P4 | Entrega R2 de produção | URLs `r2.dev` usadas em homologação | Planejar domínio/CDN, compatibilidade e rollback |
 | Aguardar | OCI | Apenas sugestão | Reavaliar somente se priorizado |
 
@@ -47,7 +47,7 @@ Os dois acessos B2 foram posteriormente recuperados. B2-01 passou por health aut
 
 ## Monitoramento
 
-Em 02/12/2026, o escopo foi consolidado para Cloudinary, Backblaze B2 e Cloudflare R2, com tabela/view comum, histórico, leitura de frescor e alerta por e-mail ao cruzar 80% do limite configurado. O desenho permanece observacional e não bloqueia o pool. Fontes, limites, deduplicação, pré-requisitos e gates constam no [plano de monitoramento global](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md); nenhum runtime foi alterado.
+Em 02/12/2026, o escopo foi consolidado para Cloudinary, Backblaze B2 e Cloudflare R2, com relatório SQL/SP e alerta por e-mail ao cruzar 80% do limite configurado. Por orientação do usuário, Core_Storage_Provider é a fonte de cotas e comportamento; o relatório deve reutilizar essa estrutura. O cadastro de contas API fica em Config_API_IA. A auditoria está versionada e somente leitura; não há view/tabelas globais aplicadas. Definições confirmadas de tabela/procedures e pendências estão no [inventário da arquitetura](ARQUITETURA_CORE_MANAGER_STORAGE_PROVIDER_2026-12-02.md) e no [plano de monitoramento](MONITORAMENTO_GLOBAL_USO_PROVIDERS_2026-12-02.md).
 
 ## Pendências transversais e artefatos
 
