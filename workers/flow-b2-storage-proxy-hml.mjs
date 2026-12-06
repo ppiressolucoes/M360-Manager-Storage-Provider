@@ -5,7 +5,7 @@ const encode = value => encodeURIComponent(value).replace(/[!'()*]/g, c => `%${c
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
-const validKey = key => /^(m360|pel|trilhas)\/featured\/[a-f0-9]{64}\.(jpg|png|webp)$/.test(key);
+const validKey = key => /^(m360|pel|trilhas|boa)\/featured\/[a-f0-9]{64}\.(jpg|png|webp)$/.test(key);
 
 async function hmac(key, value) {
   const imported = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
