@@ -22,7 +22,7 @@ Se a application key estiver limitada por `namePrefix`, verificar que a restriç
 
 ## Correção candidata
 
-A branch `fix/b2-boa-featured-prefix` adiciona `boa` à mesma allowlist restrita a `<portal>/featured/<sha256>.(jpg|png|webp)`. A função `validKey` também protege as rotas públicas GET/HEAD, permitindo a entrega sob `boa/featured` após o deployment.
+A branch centraliza os destinos na constante `ALLOWED_PORTALS`, usada pela validação do upload, pelas rotas públicas GET/HEAD e pelas sondagens de `/health/storage`. A lista contém m360, pel, trilhas e boa. Para adicionar outro destino, inclua o slug nessa constante e confirme que a application key B2 permite o prefixo correspondente.
 
 ## Homologação pendente
 
