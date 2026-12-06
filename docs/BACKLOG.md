@@ -8,7 +8,7 @@ Atualizado em 24/10/2026, Brasília. Referências: [inventário atual](INVENTARI
 | Operar | R2-01 | Publicação confirmada | Monitorar |
 | P0 | R2-02 (11) | Novo fluxo integral não confirmado; item foi reutilizado apenas como massa do teste R2-08 | Obter evidência sanitizada de release integral |
 | P0 | B2-01 (12) | Upload `boa/featured` concluído em HML; saída do node `existing=false`, `lookup_status=403`, `lookup_bypassed=true`; captura do bucket mostra `boa` com o objeto. PUT funciona, HEAD/leitura ainda negados | Criar Application Key substituta com `readFiles` e `writeFiles`, restrita ao bucket B2-01; como o Worker atende vários prefixos, evitar `namePrefix` estreito. Atualizar secrets no Worker, validar `/health/storage`, repetição (`existing=true`), URL pública e finalização. Manter a chave antiga até validar a substituta |
-| P0 | B2-02 (13) | Revisão mais recente implantada; novo objeto PEL gravado por HEAD=404 e PUT normal, sem bypass | Repetir o mesmo binário para confirmar HEAD=200/`existing=true` e validar a URL pública |
+| P0 | B2-02 (13) | Usuário forneceu o Worker atual; cópia completa adaptada com `ALLOWED_PORTALS` compartilhada para upload, entrega e health, incluindo `boa`; deployment não confirmado | Aplicar a revisão candidata no Worker B2-02 HML, executar `/health/storage` para todos os prefixos e validar upload, HEAD/deduplicação, URL pública e finalização. Usar a Application Key independente dessa conta, com permissões necessárias |
 | Operar | R2-03 (14) | Publicação confirmada | Monitorar |
 | Operar | R2-04 (15) | Publicação confirmada | Monitorar |
 | P0 | R2-05 (16) | Testes isolados e cadastro inativo confirmados | Consultar estado real; confirmar ativação e publicação integrada |
