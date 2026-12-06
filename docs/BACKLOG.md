@@ -7,7 +7,7 @@ Atualizado em 24/10/2026, Brasília. Referências: [inventário atual](INVENTARI
 | Preservar | Cloudinary | Sucesso homologado | Preservar legado; CLOUDINARY-07 inativo |
 | Operar | R2-01 | Publicação confirmada | Monitorar |
 | P0 | R2-02 (11) | Novo fluxo integral não confirmado; item foi reutilizado apenas como massa do teste R2-08 | Obter evidência sanitizada de release integral |
-| P0 | B2-01 (12) | Upload PEL aprovado; em 05/12, upload `boa/featured` rejeitado pelo Worker HML com HTTP 400 `invalid_media_metadata`; a captura do bucket mostra `m360` e `pel`, sem `boa` | Revisar/publicar a inclusão candidata de `boa` no Worker; repetir upload controlado desde Start e confirmar resposta, objeto/URL e finalização. Erro de metadado não é retryable. Ver [falha do prefixo B2](FALHA_B2_PREFIXO_BOA_2026-12-05.md) |
+| P0 | B2-01 (12) | Upload PEL aprovado; em 05/12, `boa/featured` recebeu HTTP 400 `invalid_media_metadata` no Worker HML. Usuário informou depois deployment da correção em Cloudflare produção; health/upload ainda sem revalidação | Conferir se o Worker implantado corresponde ao endpoint usado pela execução; validar `/health/storage` para todos os prefixos e executar o fluxo completo desde Start, confirmando HTTP 200, URL pública e finalização. Ver [falha do prefixo B2](FALHA_B2_PREFIXO_BOA_2026-12-05.md) |
 | P0 | B2-02 (13) | Revisão mais recente implantada; novo objeto PEL gravado por HEAD=404 e PUT normal, sem bypass | Repetir o mesmo binário para confirmar HEAD=200/`existing=true` e validar a URL pública |
 | Operar | R2-03 (14) | Publicação confirmada | Monitorar |
 | Operar | R2-04 (15) | Publicação confirmada | Monitorar |
