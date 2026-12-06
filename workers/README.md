@@ -20,7 +20,7 @@ Rotas:
 - GET/HEAD /<portal>/featured/<sha256>.<extensão>: entrega pública de objeto do bucket privado.
 
 Headers de upload: x-storage-folder, x-media-sha256, x-file-extension, x-original-filename, x-media-width, x-media-height, Content-Type.
-Portais permitidos: m360, pel, trilhas; formatos: JPEG/jpg, PNG/png, WebP/webp.
+Portais permitidos: m360, pel, trilhas e boa; formatos: JPEG/jpg, PNG/png, WebP/webp. A inclusão de `boa` está nesta branch candidata e ainda exige deployment no Worker HML.
 Hash é recalculado pelo Worker. Dimensões são fornecidas pelo n8n e validadas como inteiros positivos, não extraídas do arquivo no Worker. Assinatura básica do formato é conferida; não substitui decodificação completa.
 
 Deduplicação HEAD antes de PUT. Como contorno para chaves B2 que permitem escrita mas devolvem 403 ao consultar a ausência do objeto, somente `HEAD=403` autoriza seguir para o PUT content-addressed; a resposta marca `lookup_bypassed=true` e preserva o status em `lookup_status`. O mesmo caminho e conteúdo SHA-256 tornam a sobrescrita idempotente, embora possam criar nova versão no B2. `401`, `5xx` e outros status continuam interrompendo o upload. Cache público de arquivos por hash: um ano, immutable. Só imagens nos caminhos permitidos são expostas; não há listagem pública do bucket.
