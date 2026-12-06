@@ -24,12 +24,20 @@ Se a application key estiver limitada por `namePrefix`, verificar que a restriç
 
 A branch centraliza os destinos na constante `ALLOWED_PORTALS`, usada pela validação do upload, pelas rotas públicas GET/HEAD e pelas sondagens de `/health/storage`. A lista contém m360, pel, trilhas e boa. Para adicionar outro destino, inclua o slug nessa constante e confirme que a application key B2 permite o prefixo correspondente.
 
-## Estado do deployment e homologação pendente
+## Resultado da reexecução
 
-Em 05/12/2026, o usuário informou que o código ajustado foi atualizado e implantado em Cloudflare produção. Esse status é confirmação do usuário; endpoint e revisão ativa não foram verificados independentemente. O payload da falha original apontava para HML, portanto é necessário confirmar que a revisão está no Worker correspondente ao endpoint da execução.
+Em 05/12/2026, o usuário reexecutou o node de upload. A resposta confirmou o objeto em `boa/featured`, com `existing=false`, `lookup_status=403`, `lookup_bypassed=true` e `reconciled_after_put_error=false`. A captura do console B2 mostra o prefixo `boa` com aproximadamente 136.5 KB, compatível com o tamanho informado pelo node. Isso confirma que a validação de destino e o PUT funcionaram.
 
-1. Consultar `/health/storage` autenticado e confirmar `probe_statuses.boa` (esperado 404 para a chave-sentinela inexistente, ou 200 se ela existir) e `bucket_read_verified=true` para todos os destinos. Um 403 em `boa` indica que a application key/capability não cobre esse prefixo.
-2. Reexecutar uma publicação controlada desde o início do fluxo para obter uma nova reserva.
-3. Confirmar resposta HTTP 200, objeto e URL pública; confirmar também a finalização da reserva no Core.
-4. Se `boa` também for usado em B2-02, conferir a lista de destinos e homologar o Worker dessa conta separadamente.
+A leitura HEAD para deduplicação foi negada com 403 e o Worker prosseguiu pelo contorno de PUT. Não é uma verificação limpa de leitura, deduplicação ou entrega pública; a URL ainda precisa ser aberta/validada e a finalização da reserva precisa ser confirmada.
+
+Na S3-Compatible API do Backblaze, `readFiles` habilita `Head Object` e `Get Object`, enquanto `writeFiles` habilita upload. O resultado é consistente principalmente com uma chave sem `readFiles`. Conferir também restrição de bucket/prefixo. Como a mesma configuração do Worker atende os destinos listados, uma chave com `namePrefix` limitado somente a `boa/featured/` pode bloquear os outros prefixos. A correção recomendada é criar uma Application Key substituta com `readFiles` e `writeFiles`, restrita ao bucket correto e sem prefixo estreito; atualizar a chave e o ID nos secrets do Worker, validar, e só então revogar a anterior. As capacidades de uma chave existente não podem ser alteradas. [Mapeamento de capacidades S3 do Backblaze](https://www.backblaze.com/docs/cloud-storage-s3-compatible-app-keys), [substituição de Application Keys](https://www.backblaze.com/docs/cloud-storage-map-iam-policies-and-s3-acls-to-backblaze-b2-access-controls).
+
+## Estado do deployment e próximos gates
+
+O usuário informou deployment do código ajustado em Cloudflare produção. A resposta e a captura desta reexecução apontam especificamente para o Worker e bucket de HML, portanto essa evidência homologa a correção do prefixo em HML; a implantação de produção não foi verificada independentemente.
+
+1. Confirmar `/health/storage` autenticado; `boa` deve retornar 404 para sentinela inexistente (ou 200 se existir) e `bucket_read_verified=true`. Um 403 indica capacidade/prefixo de leitura ainda pendente.
+2. Após trocar a Application Key, repetir o mesmo binário desde o início; espera-se que o HEAD retorne 404 na primeira gravação, e `existing=true` na repetição, sem bypass.
+3. Confirmar a URL pública com GET e a finalização da reserva no Core.
+4. Se `boa` também usar B2-02, validar separadamente o Worker e sua chave.
 Esta análise não executou deployment. O usuário informou que a revisão foi implantada em Cloudflare produção; nenhum binário, token de reserva, hash completo ou credencial foi versionado. Nenhum binário, token de reserva, hash completo ou credencial foi versionado.
