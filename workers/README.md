@@ -20,7 +20,7 @@ Rotas:
 - GET/HEAD /<portal>/featured/<sha256>.<extensão>: entrega pública de objeto do bucket privado.
 
 Headers de upload: x-storage-folder, x-media-sha256, x-file-extension, x-original-filename, x-media-width, x-media-height, Content-Type.
-Portais permitidos: m360, pel, trilhas e boa; formatos: JPEG/jpg, PNG/png, WebP/webp. A lista única `ALLOWED_PORTALS` alimenta validação de upload, entrega GET/HEAD e `/health/storage`. Em 05/12/2026, o usuário informou deployment da revisão em Cloudflare produção; confirmação do endpoint/revisão ativos e validação de runtime continuam pendentes.
+Portais permitidos: m360, pel, trilhas e boa; formatos JPEG/jpg, PNG/png e WebP/webp. `ALLOWED_PORTALS` alimenta validação, entrega e health check. Reexecução em HML criou objeto em `boa/featured`; o HEAD retornou 403 e foi bypassado (`lookup_bypassed=true`), então a leitura/deduplicação ainda precisa ser corrigida.
 Hash é recalculado pelo Worker. Dimensões são fornecidas pelo n8n e validadas como inteiros positivos, não extraídas do arquivo no Worker. Assinatura básica do formato é conferida; não substitui decodificação completa.
 
 Deduplicação HEAD antes de PUT. Como contorno para chaves B2 que permitem escrita mas devolvem 403 ao consultar a ausência do objeto, somente `HEAD=403` autoriza seguir para o PUT content-addressed; a resposta marca `lookup_bypassed=true` e preserva o status em `lookup_status`. O mesmo caminho e conteúdo SHA-256 tornam a sobrescrita idempotente, embora possam criar nova versão no B2. `401`, `5xx` e outros status continuam interrompendo o upload. Cache público de arquivos por hash: um ano, immutable. Só imagens nos caminhos permitidos são expostas; não há listagem pública do bucket.
