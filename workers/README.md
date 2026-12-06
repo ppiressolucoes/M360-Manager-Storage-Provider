@@ -15,12 +15,12 @@ Não usar binding MEDIA_BUCKET; o acesso B2 é S3 autenticado por Signature V4.
 
 Rotas:
 - GET /health: verifica presença de configuração; não atesta acesso/escrita no bucket.
-- GET /health/storage: exige X-Proxy-Key e executa somente HEADs assinados sobre chaves-sentinela em `m360/featured`, `pel/featured` e `trilhas/featured`; `probe_statuses` com 404 nos três portais e `bucket_read_verified=true` confirmam autenticação, endpoint, bucket e acesso aos prefixos. Não grava objetos nem atesta `writeFiles`.
+- GET /health/storage: exige X-Proxy-Key e executa HEADs assinados sobre chaves-sentinela para cada slug da allowlist `ALLOWED_PORTALS`, sob `<slug>/featured`. Respostas 404/200 em todos os prefixos confirmam leitura; 403 mostra que a chave/capability não cobre algum destino. Não grava objetos nem atesta escrita.
 - POST /upload: exige X-Proxy-Key e body binário, máximo 10 MiB.
 - GET/HEAD /<portal>/featured/<sha256>.<extensão>: entrega pública de objeto do bucket privado.
 
 Headers de upload: x-storage-folder, x-media-sha256, x-file-extension, x-original-filename, x-media-width, x-media-height, Content-Type.
-Portais permitidos: m360, pel, trilhas e boa; formatos: JPEG/jpg, PNG/png, WebP/webp. A inclusão de `boa` está nesta branch candidata e ainda exige deployment no Worker HML.
+Portais permitidos: m360, pel, trilhas e boa; formatos: JPEG/jpg, PNG/png, WebP/webp. A lista única `ALLOWED_PORTALS` é usada na validação do upload, entrega GET/HEAD e sondagem `/health/storage`; novos destinos são adicionados nessa lista.
 Hash é recalculado pelo Worker. Dimensões são fornecidas pelo n8n e validadas como inteiros positivos, não extraídas do arquivo no Worker. Assinatura básica do formato é conferida; não substitui decodificação completa.
 
 Deduplicação HEAD antes de PUT. Como contorno para chaves B2 que permitem escrita mas devolvem 403 ao consultar a ausência do objeto, somente `HEAD=403` autoriza seguir para o PUT content-addressed; a resposta marca `lookup_bypassed=true` e preserva o status em `lookup_status`. O mesmo caminho e conteúdo SHA-256 tornam a sobrescrita idempotente, embora possam criar nova versão no B2. `401`, `5xx` e outros status continuam interrompendo o upload. Cache público de arquivos por hash: um ano, immutable. Só imagens nos caminhos permitidos são expostas; não há listagem pública do bucket.
