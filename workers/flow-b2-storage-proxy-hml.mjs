@@ -5,6 +5,9 @@ const encode = value => encodeURIComponent(value).replace(/[!'()*]/g, c => `%${c
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
+// Allowlist de destinos: m360, pel e trilhas já existentes; boa foi incluído para este caso.
+// Para incluir outro destino, acrescente o slug ao grupo regex na linha abaixo.
+// O filtro também protege GET/HEAD; a application key B2 precisa permitir esse prefixo.
 const validKey = key => /^(m360|pel|trilhas|boa)\/featured\/[a-f0-9]{64}\.(jpg|png|webp)$/.test(key);
 
 async function hmac(key, value) {
