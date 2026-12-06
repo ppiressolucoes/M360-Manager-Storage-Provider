@@ -39,5 +39,5 @@ O usuário informou deployment do código ajustado em Cloudflare produção. A r
 1. Confirmar `/health/storage` autenticado; `boa` deve retornar 404 para sentinela inexistente (ou 200 se existir) e `bucket_read_verified=true`. Um 403 indica capacidade/prefixo de leitura ainda pendente.
 2. Após trocar a Application Key, repetir o mesmo binário desde o início; espera-se que o HEAD retorne 404 na primeira gravação, e `existing=true` na repetição, sem bypass.
 3. Confirmar a URL pública com GET e a finalização da reserva no Core.
-4. Para B2-02, o código atual também foi adaptado com a lista compartilhada; deployment e health check dessa conta continuam pendentes. Usar a Application Key independente de B2-01 e validar os mesmos gates separadamente.
+4. Em 05/12/2026, o usuário informou que atualizou o Worker B2-02 com a lista compartilhada. Health check, upload, deduplicação, URL pública e finalização dessa conta ainda precisam de evidência própria; usar a Application Key independente de B2-01.
 Esta análise não executou deployment. O usuário informou que a revisão foi implantada em Cloudflare produção; nenhum binário, token de reserva, hash completo ou credencial foi versionado. Nenhum binário, token de reserva, hash completo ou credencial foi versionado.
