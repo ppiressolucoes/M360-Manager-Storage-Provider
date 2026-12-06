@@ -24,11 +24,12 @@ Se a application key estiver limitada por `namePrefix`, verificar que a restriç
 
 A branch centraliza os destinos na constante `ALLOWED_PORTALS`, usada pela validação do upload, pelas rotas públicas GET/HEAD e pelas sondagens de `/health/storage`. A lista contém m360, pel, trilhas e boa. Para adicionar outro destino, inclua o slug nessa constante e confirme que a application key B2 permite o prefixo correspondente.
 
-## Homologação pendente
+## Estado do deployment e homologação pendente
 
-1. Revisar e publicar a revisão candidata no Worker HML que atende B2-01.
-2. Reexecutar uma publicação controlada desde o início do fluxo.
-3. Confirmar HTTP 200, metadados de resposta, objeto e URL pública; confirmar também a finalização da reserva no Core.
-4. Se `boa` também for usado em B2-02, publicar a mesma regra nesse Worker e homologá-lo separadamente.
+Em 05/12/2026, o usuário informou que o código ajustado foi atualizado e implantado em Cloudflare produção. Esse status é confirmação do usuário; endpoint e revisão ativa não foram verificados independentemente. O payload da falha original apontava para HML, portanto é necessário confirmar que a revisão está no Worker correspondente ao endpoint da execução.
 
-Nenhum Worker, workflow n8n ou banco foi implantado ou alterado nesta ação. Nenhum binário, token de reserva, hash completo ou credencial foi versionado.
+1. Consultar `/health/storage` autenticado e confirmar `probe_statuses.boa` (esperado 404 para a chave-sentinela inexistente, ou 200 se ela existir) e `bucket_read_verified=true` para todos os destinos. Um 403 em `boa` indica que a application key/capability não cobre esse prefixo.
+2. Reexecutar uma publicação controlada desde o início do fluxo para obter uma nova reserva.
+3. Confirmar resposta HTTP 200, objeto e URL pública; confirmar também a finalização da reserva no Core.
+4. Se `boa` também for usado em B2-02, conferir a lista de destinos e homologar o Worker dessa conta separadamente.
+Esta análise não executou deployment. O usuário informou que a revisão foi implantada em Cloudflare produção; nenhum binário, token de reserva, hash completo ou credencial foi versionado. Nenhum binário, token de reserva, hash completo ou credencial foi versionado.
