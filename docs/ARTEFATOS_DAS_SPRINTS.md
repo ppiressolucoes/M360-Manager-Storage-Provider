@@ -11,7 +11,7 @@
 | Procedures MySQL | database/mysql/procedures/ | Reconstrução da versão completa fornecida no chat UTC−3; não dump da produção |
 | Worker B2 | workers/flow-b2-storage-proxy-hml.mjs | Fonte atual inclui reconciliação candidata ainda não implantada; versão anterior teve implantação/testes reais relatados pelo usuário |
 | Retry n8n v1 | workflows/n8n/storage-media-external/retry-v1/ | Candidato preparado após falha real de 23/10; não importado/homologado |
-| Plugin WordPress | plugin/wordpress/m360-core-media-storage-external/ | Baseline existente e release 0.1.9, preservados |
+| Plugin WordPress | plugin/wordpress/m360-core-media-storage-external/ e releases/wordpress/v0.1.13/ | ZIP 0.1.12 fornecido pelo usuário; fonte sincronizada e candidato 0.1.13 com Backblaze B2 no Registry padrão; instalação runtime pendente |
 
 ## Registro de entregas
 
@@ -21,6 +21,8 @@
 - 23/10: R2-08 incluído após health do Worker; cadastro confirmado como ID 19; `PUBLIC_BASE_URL` corrigida; upload, leitura pública e deduplicação homologados; ativação executada pelo usuário e confirmada com status `Integracao em homologacao`.
 - 23/10: backlog recuperado e plano de evolução consolidado em `docs/PLANO_EVOLUCAO_CORE_STORAGE_PROVIDER_2026-10-23.md`. A rodada foi documental: nenhuma ativação, importação n8n, procedure ou chamada a runtime operacional foi executada.
 - 23/10: primeira falha real sanitizada do B2-01 analisada; reconciliação do Worker e pacote retry v1 preparados e testados localmente. O usuário implantou os dois Workers B2, validou seus health checks e montou o retry no rascunho n8n; o agente não alterou diretamente esses runtimes. Snapshot v0.2 sanitizado e auditado localmente, ainda sem publicação/homologação funcional.
+
+- 07/12: o WordPress BOA respondeu unsupported_provider para backblaze_b2; pacote candidato 0.1.13 inclui a chave no Registry padrão, com allowlist HML explícita. O pacote foi gerado para o GitHub oficial; instalação e reexecução em runtime continuam pendentes.
 
 ## Regras
 
