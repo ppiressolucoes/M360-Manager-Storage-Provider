@@ -1,6 +1,6 @@
 # Backlog compartilhado — Core Manager Storage Provider
 
-Atualizado em 24/10/2026, Brasília. Referências: [inventário atual](INVENTARIO_E_CONTINUIDADE_2026-10-20.md) e [plano de evolução](PLANO_EVOLUCAO_CORE_STORAGE_PROVIDER_2026-10-23.md).
+Atualizado em 07/12/2026, Brasília. Referências: [inventário atual](INVENTARIO_E_CONTINUIDADE_2026-10-20.md) e [plano de evolução](PLANO_EVOLUCAO_CORE_STORAGE_PROVIDER_2026-10-23.md).
 
 | Prioridade | Iniciativa | Estado | Próxima ação / gate |
 | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ Atualizado em 24/10/2026, Brasília. Referências: [inventário atual](INVENTARI
 | P1 | Baseline operacional | Export v0.4 e nove Code nodes recuperados/sanitizados; Worker R2 e DDLs ainda incompletos | Recuperar Worker R2 e `SHOW CREATE PROCEDURE` |
 | P1 | Observabilidade B2 degradada | Worker informa `lookup_status` e `lookup_bypassed`, mas sucesso com bypass ainda não gera sinal operacional | Persistir os campos na finalização e alertar quando `lookup_bypassed=true` |
 | P0 | Registro de mídia WP M360 | v0.3 liga erro a Wait 120s e retorna ao registro sem refazer storage; faltam classificação, limite e restauração de contexto | Inserir gates antes de publicar e recuperar export sanitizado para auditoria |
+| P0 | Registro de mídia virtual WP — B2/BOA | Causa identificada: Registry não reconhece backblaze_b2; correção no pacote candidato 0.1.13 | Instalar em homologação, confirmar provider e reexecutar somente Registrar Mídia Virtual WP; alinhar o Worker HML com o portal alvo |
 | P2 | Retry de até três tentativas | v0.4 homologada em falha real: B2 falhou, retry reservou R2 e concluiu com sucesso | Aplicar classificador candidato e publicar/auditar v0.5 |
 | P3 | Monitoramento R2/B2 | Objetivo aprovado, não implantado | Fechar APIs, acesso de leitura, modelo, limites e canal de alerta |
 | P4 | Entrega R2 de produção | URLs `r2.dev` usadas em homologação | Planejar domínio/CDN, compatibilidade e rollback |

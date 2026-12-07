@@ -3,7 +3,7 @@
  * Plugin Name: M360 - Core Media Storage External
  * Description: Registers virtual attachments for externally stored M360 featured images.
  * Author: M360
- * Version: 0.1.9
+ * Version: 0.1.13
  * Requires at least: 6.0
  * Requires PHP: 8.0
  */
@@ -17,7 +17,7 @@ require_once __DIR__ . '/includes/class-m360-storage-provider-registry.php';
 final class M360_External_Featured_Media_Pilot
 {
     /**
-     * Single delivery profile for the MVP. Source assets remain in Cloudinary;
+     * Provider delivery follows the Storage Provider Registry;
      * no WordPress thumbnails are created for virtual attachments.
      */
     private const MVP_DISPLAY_WIDTH = 768;
@@ -96,7 +96,16 @@ final class M360_External_Featured_Media_Pilot
             return self::invalid_media_error('O tipo de mídia externa deve ser uma imagem.', 'invalid_mime_type');
         }
 
-        $existing = self::find_attachment_by_hash($sha256);
+        $existing = self::find_attachment_by_storage_identity(
+            $sha256,
+            $provider,
+            $asset_id,
+            $public_id,
+            $secure_url,
+            $width,
+            $height,
+            $mime_type
+        );
         if ($existing > 0) {
             return new WP_REST_Response(self::attachment_payload($existing, true), 200);
         }
@@ -296,7 +305,20 @@ final class M360_External_Featured_Media_Pilot
             return null;
         }
 
-        [$width, $height] = self::mvp_display_size($original_width, $original_height);
+        $provider = self::resolve_storage_provider($attachment_id);
+        $delivery_mode = $provider !== null
+            ? M360_Storage_Provider_Registry::delivery_mode($provider)
+            : null;
+
+        if ($delivery_mode === 'cloudinary_transform') {
+            [$width, $height] = self::mvp_display_size($original_width, $original_height);
+        } else {
+            // Passthrough providers (R2/B2) return the original object, so
+            // Open Graph dimensions must describe that untransformed image.
+            $width = $original_width;
+            $height = $original_height;
+        }
+
         $url = self::delivery_url($attachment_id, $width, $height, false);
         if ($url === '') {
             return null;
@@ -310,17 +332,48 @@ final class M360_External_Featured_Media_Pilot
         ];
     }
 
-    private static function find_attachment_by_hash(string $sha256): int
+    private static function find_attachment_by_storage_identity(
+        string $sha256,
+        string $provider,
+        string $asset_id,
+        string $public_id,
+        string $secure_url,
+        int $width,
+        int $height,
+        string $mime_type
+    ): int
     {
         $ids = get_posts([
             'post_type' => 'attachment',
             'post_status' => 'inherit',
             'fields' => 'ids',
-            'posts_per_page' => 1,
+            'posts_per_page' => -1,
             'meta_key' => self::META_SHA256,
             'meta_value' => $sha256,
         ]);
-        return $ids ? (int) $ids[0] : 0;
+
+        foreach ($ids as $id) {
+            $id = (int) $id;
+            if (!self::is_external_attachment($id)) {
+                continue;
+            }
+
+            $current = self::attachment_payload($id, true);
+            if (
+                $current['sha256'] === $sha256 &&
+                $current['provider'] === $provider &&
+                $current['asset_id'] === $asset_id &&
+                $current['public_id'] === $public_id &&
+                $current['secure_url'] === $secure_url &&
+                $current['width'] === $width &&
+                $current['height'] === $height &&
+                get_post_mime_type($id) === $mime_type
+            ) {
+                return $id;
+            }
+        }
+
+        return 0;
     }
 
     private static function attachment_payload(int $attachment_id, bool $existing): array

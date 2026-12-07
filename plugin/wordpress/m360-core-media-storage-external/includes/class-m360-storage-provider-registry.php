@@ -7,6 +7,7 @@ final class M360_Storage_Provider_Registry
 {
     private const OPTION = 'm360_external_storage_provider_registry';
     private const DELIVERY_MODES = ['cloudinary_transform', 'passthrough'];
+    private static ?array $providers_cache = null;
 
     public static function register(): void
     {
@@ -14,6 +15,9 @@ final class M360_Storage_Provider_Registry
         add_action('admin_menu', [self::class, 'register_admin_page'], 100);
         add_action('admin_post_m360_save_storage_provider_registry', [self::class, 'handle_save']);
         add_action('admin_post_m360_test_storage_provider_url', [self::class, 'handle_test_url']);
+        add_action('update_option_' . self::OPTION, [self::class, 'invalidate_providers_cache']);
+        add_action('add_option_' . self::OPTION, [self::class, 'invalidate_providers_cache']);
+        add_action('deleted_option', [self::class, 'invalidate_providers_cache']);
     }
 
     public static function activate(): void
@@ -30,12 +34,24 @@ final class M360_Storage_Provider_Registry
 
     public static function providers(): array
     {
-        $stored = get_option(self::OPTION, null);
-        if (!is_array($stored)) {
-            return self::defaults();
+        if (self::$providers_cache !== null) {
+            return self::$providers_cache;
         }
 
-        return self::with_required_defaults(self::sanitize_registry($stored, true));
+        $stored = get_option(self::OPTION, null);
+        if (!is_array($stored)) {
+            self::$providers_cache = self::defaults();
+            return self::$providers_cache;
+        }
+
+        self::$providers_cache = self::with_required_defaults(self::sanitize_registry($stored, true));
+        return self::$providers_cache;
+    }
+
+    /** Clear the request-local normalized configuration after an option change. */
+    public static function invalidate_providers_cache(...$args): void
+    {
+        self::$providers_cache = null;
     }
 
     public static function provider(string $provider_key): ?array
@@ -265,6 +281,17 @@ final class M360_Storage_Provider_Registry
                 'allowed_host_patterns' => ['*.r2.dev'],
                 'delivery_mode' => 'passthrough',
             ],
+            [
+                'provider_key' => 'backblaze_b2',
+                'label' => 'Backblaze B2',
+                'enabled' => true,
+                'allowed_hosts' => [
+                    'flow-b2-storage-proxy-hml.core360.workers.dev',
+                    'flow-b2-02-storage-proxy-hml.core360.workers.dev',
+                ],
+                'allowed_host_patterns' => [],
+                'delivery_mode' => 'passthrough',
+            ],
         ];
     }
 
@@ -301,7 +328,7 @@ final class M360_Storage_Provider_Registry
                 $hosts = array_values(array_unique($hosts));
                 $delivery_mode = 'cloudinary_transform';
             }
-            if ($provider_key === 'cloudflare_r2') {
+            if (in_array($provider_key, ['cloudflare_r2', 'backblaze_b2'], true)) {
                 $delivery_mode = 'passthrough';
             }
             if ($hosts === [] && $patterns === []) {
@@ -377,7 +404,7 @@ final class M360_Storage_Provider_Registry
 
     private static function is_protected(string $provider_key): bool
     {
-        return in_array($provider_key, ['cloudinary', 'cloudflare_r2'], true);
+        return in_array($provider_key, ['cloudinary', 'cloudflare_r2', 'backblaze_b2'], true);
     }
 
     private static function admin_page_url(): string
