@@ -5,7 +5,14 @@ const encode = value => encodeURIComponent(value).replace(/[!'()*]/g, c => `%${c
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
-const validKey = key => /^(m360|pel|trilhas)\/featured\/[a-f0-9]{64}\.(jpg|png|webp)$/.test(key);
+// Destinos permitidos para storage_folder, upload, entrega pública e health checks.
+// Para incluir outro repositório, acrescente o slug nesta lista.
+// A Application Key do B2 também precisa permitir o prefixo <slug>/featured/.
+const ALLOWED_PORTALS = ['m360', 'pel', 'trilhas', 'boa'];
+const validKey = key => {
+  const match = /^([^/]+)\/featured\/[a-f0-9]{64}\.(jpg|png|webp)$/.exec(key);
+  return Boolean(match && ALLOWED_PORTALS.includes(match[1]));
+};
 
 async function hmac(key, value) {
   const imported = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -60,7 +67,7 @@ async function verifyStorageRead(request, env) {
   // As chaves-sentinela não correspondem a arquivos reais. Com autenticação,
   // bucket, capabilities e prefixos corretos, o B2 deve responder 404 aos HEADs.
   const probeStatuses = {};
-  for (const portal of ['m360', 'pel', 'trilhas']) {
+  for (const portal of ALLOWED_PORTALS) {
     const probeKey = `${portal}/featured/${'0'.repeat(64)}.jpg`;
     const probe = await s3(env, 'HEAD', probeKey);
     probeStatuses[portal] = probe.status;

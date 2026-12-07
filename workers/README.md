@@ -15,19 +15,19 @@ Não usar binding MEDIA_BUCKET; o acesso B2 é S3 autenticado por Signature V4.
 
 Rotas:
 - GET /health: verifica presença de configuração; não atesta acesso/escrita no bucket.
-- GET /health/storage: exige X-Proxy-Key e executa somente HEADs assinados sobre chaves-sentinela em `m360/featured`, `pel/featured` e `trilhas/featured`; `probe_statuses` com 404 nos três portais e `bucket_read_verified=true` confirmam autenticação, endpoint, bucket e acesso aos prefixos. Não grava objetos nem atesta `writeFiles`.
+- GET /health/storage: exige X-Proxy-Key e executa HEADs assinados sobre chaves-sentinela para cada slug da allowlist `ALLOWED_PORTALS`, sob `<slug>/featured`. Respostas 404/200 em todos os prefixos confirmam leitura; 403 mostra que a chave/capability não cobre algum destino. Não grava objetos nem atesta escrita.
 - POST /upload: exige X-Proxy-Key e body binário, máximo 10 MiB.
 - GET/HEAD /<portal>/featured/<sha256>.<extensão>: entrega pública de objeto do bucket privado.
 
 Headers de upload: x-storage-folder, x-media-sha256, x-file-extension, x-original-filename, x-media-width, x-media-height, Content-Type.
-Portais permitidos: m360, pel, trilhas; formatos: JPEG/jpg, PNG/png, WebP/webp.
+Portais permitidos: m360, pel, trilhas e boa; formatos JPEG/jpg, PNG/png e WebP/webp. `ALLOWED_PORTALS` alimenta validação, entrega e health check. Reexecução em HML criou objeto em `boa/featured`; o HEAD retornou 403 e foi bypassado (`lookup_bypassed=true`), então a leitura/deduplicação ainda precisa ser corrigida.
 Hash é recalculado pelo Worker. Dimensões são fornecidas pelo n8n e validadas como inteiros positivos, não extraídas do arquivo no Worker. Assinatura básica do formato é conferida; não substitui decodificação completa.
 
 Deduplicação HEAD antes de PUT. Como contorno para chaves B2 que permitem escrita mas devolvem 403 ao consultar a ausência do objeto, somente `HEAD=403` autoriza seguir para o PUT content-addressed; a resposta marca `lookup_bypassed=true` e preserva o status em `lookup_status`. O mesmo caminho e conteúdo SHA-256 tornam a sobrescrita idempotente, embora possam criar nova versão no B2. `401`, `5xx` e outros status continuam interrompendo o upload. Cache público de arquivos por hash: um ano, immutable. Só imagens nos caminhos permitidos são expostas; não há listagem pública do bucket.
 
 Validação local realizada: sintaxe e simulações de autenticação inválida, rejeição de hash, upload, deduplicação sequencial, entrega pública, reconciliação de PUT ambíguo e health autenticado do storage com respostas upstream 404/403. O agente não implantou diretamente; o usuário confirmou deployment da versão anterior e uploads reais nos Workers B2-01 e B2-02. Deduplicação demonstrada em ambos; leitura pública e publicação WordPress confirmadas para B2-02. Detalhes e limites no [registro atualizado](../docs/EVOLUCAO_B2_E_CONTINUIDADE_2026-10-14.md) e no [registro da falha de 23/10](../docs/FALHA_B2_01_E_RETRY_2026-10-23.md).
 
-B2-02 utiliza o mesmo código, Worker `flow-b2-02-storage-proxy-hml.core360.workers.dev`, bucket `core360-02-storage-b2-hml` e secrets independentes. Não substituir a configuração de B2-01 ao criar nova conta.
+B2-02 utiliza a mesma lógica Worker, com configuração e secrets próprios. Em 05/12/2026, o usuário informou que atualizou esse Worker com a lista única `ALLOWED_PORTALS`, incluindo upload, entrega e probes de health. A confirmação é do usuário; ainda não foi enviada evidência de `/health/storage` ou de upload end-to-end. Preserve as configurações independentes de B2-01.
 
 Em 24/10/2026 foi aprovada e confirmada a equalização de B2-02 com a revisão mais recente implantada em B2-01. O artefato canônico é `flow-b2-storage-proxy-hml.mjs`, SHA-256 `3f0fab9386b1063d4b0a4f825c646e712602a4d220650a8ffd396a8ba4017f3a`. A presença de `lookup_status` e `lookup_bypassed` na resposta real comprova o novo contrato em runtime. Um objeto PEL novo foi gravado pelo caminho normal, com `lookup_status=404`, `lookup_bypassed=false`, `existing=false` e `reconciled_after_put_error=false`. Bucket, região, endpoint, URL pública e os três secrets permaneceram específicos da segunda conta. Restam repetir o mesmo binário e validar sua URL pública na revisão atual.
 

@@ -14,6 +14,7 @@ Repositório dedicado à gestão de storage externo de mídia: contrato WordPres
 - **[Falha no registro WordPress B2 — 07/12/2026](docs/FALHA_REGISTRO_MIDIA_WP_B2_2026-12-07.md)**
 - **[Plano de evolução do Core — 23/10/2026](docs/PLANO_EVOLUCAO_CORE_STORAGE_PROVIDER_2026-10-23.md)**
 - **[Falha B2-01 e preparação do retry — 23/10/2026](docs/FALHA_B2_01_E_RETRY_2026-10-23.md)**
+- [Falha B2: prefixo boa/featured — 05/12/2026](docs/FALHA_B2_PREFIXO_BOA_2026-12-05.md)
 - **[Falha R2-08: configuração da URL pública — 23/10/2026](docs/FALHA_R2_08_PUBLIC_BASE_URL_2026-10-23.md)**
 - [R2-07 — preparação e homologação, 21/10/2026](docs/R2-07_HOMOLOGACAO_2026-10-21.md)
 - [R2-08 — inclusão no inventário, 23/10/2026](docs/R2-08_HOMOLOGACAO_2026-10-23.md)
